@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mayanne linda | Painel de estudos</title>
+  <meta name="description" content="Organize seus estudos, acompanhe o checklist do ENEM e veja seu progresso em um só lugar.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="dashboard">
+  <header class="masthead">
+    <nav class="nav-shell" aria-label="Navegação principal">
+      <a class="wordmark" href="index.html" aria-label="mayanne linda, início"><span class="brand-mark"></span>mayanne linda</a>
+      <div class="nav-menu">
+        <a class="active" href="index.html">Painel</a>
+        <a href="pages/planejamento.html">Planejamento</a>
+        <a href="pages/revisoes.html">Revisões</a>
+        <a href="pages/desempenho.html">Desempenho</a>
+        <a href="pages/checklist-enem.html">Checklist ENEM</a>
+        <a href="pages/informacoes.html">Informações</a>
+      </div>
+      <a class="key small nav-cta" href="pages/checklist-enem.html">Acompanhar estudos</a>
+      <button class="menu-button" type="button" aria-label="Abrir menu" aria-expanded="false">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><path d="M3 6h16M3 11h16M3 16h16" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+    </nav>
+  </header>
+  <main>
+    <div class="frame">
+      <section class="hero dashboard-hero no-rail">
+        <span class="eyebrow">Seu espaço de estudos</span>
+        <h1 class="display">Um passo de cada vez.<br><span class="muted">Com clareza no caminho.</span></h1>
+        <p class="support">Planeje sua rotina, registre o que estudou e acompanhe sua preparação para o ENEM.</p>
+        <div class="hero-actions">
+          <a class="key" href="pages/checklist-enem.html">Abrir checklist ENEM →</a>
+          <a class="outline-key" href="pages/planejamento.html">Organizar meu ciclo</a>
+        </div>
+      </section>
+
+      <section class="chapter" aria-labelledby="dashboard-title">
+        <span class="chapter-label">Painel de acompanhamento</span>
+        <h2 class="section-title" id="dashboard-title">Seu progresso, hoje.</h2>
+        <div class="metric-grid dashboard-metrics">
+          <article class="metric"><span>Conteúdos estudados</span><strong id="dashboard-completed">0</strong><small id="dashboard-total">de 0 conteúdos</small></article>
+          <article class="metric"><span>Progresso ENEM</span><strong id="dashboard-progress">0%</strong><div class="track"><div class="fill blue" id="dashboard-progress-bar"></div></div></article>
+          <article class="metric"><span>Tempo registrado</span><strong id="dashboard-time">0h</strong><small>nas atividades salvas</small></article>
+        </div>
+        <div class="dashboard-columns">
+          <section class="dashboard-block">
+            <div class="block-heading"><div><span class="chapter-label lilac">Para acompanhar</span><h3>Revisões próximas</h3></div><a class="detail-link" href="pages/revisoes.html">Ver revisões →</a></div>
+            <div id="dashboard-reviews" class="compact-list"></div>
+          </section>
+          <section class="dashboard-block">
+            <div class="block-heading"><div><span class="chapter-label ice">Registro pessoal</span><h3>Atividades recentes</h3></div><a class="detail-link" href="pages/desempenho.html">Ver desempenho →</a></div>
+            <div id="dashboard-activities" class="compact-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <span class="chapter-label">Atalhos</span>
+        <h2 class="feature-title">Tudo no seu ritmo.</h2>
+        <div class="capability-grid">
+          <article class="capability-card"><div class="icon-box">01</div><div class="card-copy"><h3>Organize seu ciclo</h3><p>Monte e reorganize sua sequência de estudos e defina uma meta semanal.</p><a class="detail-link" href="pages/planejamento.html">Abrir planejamento →</a></div></article>
+          <article class="capability-card"><div class="icon-box">02</div><div class="card-copy"><h3>Revise no tempo certo</h3><p>Agende revisões espaçadas e registre quando cada uma for concluída.</p><a class="detail-link" href="pages/revisoes.html">Abrir revisões →</a></div></article>
+          <article class="capability-card"><div class="icon-box">03</div><div class="card-copy"><h3>Guarde suas informações</h3><p>Crie, edite e organize anotações pessoais em um só lugar.</p><a class="detail-link" href="pages/informacoes.html">Abrir informações →</a></div></article>
+        </div>
+      </section>
+      <div class="no-ads">
+        <div class="no-ads-copy"><span class="chapter-label ice">Seu próximo passo</span><h2>Checklist de estudos ENEM</h2><p>Marque cada assunto, registre observações e acompanhe o avanço por matéria e área.</p></div>
+        <a class="key" href="pages/checklist-enem.html">Continuar meus estudos →</a>
+      </div>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="footer-main">
+      <div class="footer-copy"><a class="wordmark" href="index.html"><span class="brand-mark"></span>mayanne linda</a><p>Um espaço pessoal para planejar, registrar e acompanhar seus estudos.</p><p class="storage-note" id="storage-status" role="status">Verificando armazenamento local…</p></div>
+      <div class="footer-nav"><div><strong>Navegue</strong><a href="index.html">Painel</a><a href="pages/planejamento.html">Planejamento</a><a href="pages/revisoes.html">Revisões</a></div><div><strong>Acompanhe</strong><a href="pages/desempenho.html">Desempenho</a><a href="pages/checklist-enem.html">Checklist ENEM</a><a href="pages/informacoes.html">Informações</a></div></div>
+    </div>
+    <div class="footer-bottom">mayanne linda — seus dados ficam salvos neste navegador.</div>
+    <div class="aftermark" aria-hidden="true">mayanne linda</div>
+  </footer>
+  <script src="assets/js/enem-data.js"></script>
+  <script src="assets/js/script.js"></script>
+</body>
+</html>

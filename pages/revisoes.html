@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mayanne linda | Revisões de estudo</title>
+  <meta name="description" content="Agende revisões espaçadas e semanais, registre observações e acompanhe o que está pendente.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/styles.css">
+</head>
+<body data-page="reviews">
+  <header class="masthead"><nav class="nav-shell" aria-label="Navegação principal">
+    <a class="wordmark" href="../index.html"><span class="brand-mark"></span>mayanne linda</a>
+    <div class="nav-menu"><a href="../index.html">Painel</a><a href="planejamento.html">Planejamento</a><a class="active" href="revisoes.html">Revisões</a><a href="desempenho.html">Desempenho</a><a href="checklist-enem.html">Checklist ENEM</a><a href="informacoes.html">Informações</a></div>
+    <a class="key small nav-cta" href="checklist-enem.html">Acompanhar estudos</a>
+    <button class="menu-button" type="button" aria-label="Abrir menu" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><path d="M3 6h16M3 11h16M3 16h16" stroke="currentColor" stroke-width="1.5"/></svg></button>
+  </nav></header>
+  <main><div class="frame">
+    <section class="page-head no-rail"><span class="eyebrow">Revisão espaçada</span><h1 class="section-title">Volte ao conteúdo no momento certo.</h1><p class="support">Agende uma revisão depois de estudar e mantenha sua agenda atualizada conforme conclui cada etapa.</p></section>
+    <section class="chapter">
+      <div class="interval-grid" aria-label="Sugestões de intervalo"><div class="interval-card"><strong>1</strong><span>dia</span></div><div class="interval-card featured"><strong>7</strong><span>dias · 1 semana</span></div><div class="interval-card"><strong>30</strong><span>dias</span></div></div>
+      <p class="body-large">Escolha um intervalo ou programe uma revisão para um dia fixo da semana. A data seguinte é calculada a partir do dia em que estudou.</p>
+    </section>
+    <section class="chapter">
+      <span class="chapter-label lilac">Nova revisão</span><h2 class="feature-title">O que você quer rever?</h2>
+      <form class="data-form" id="review-form">
+        <input type="hidden" name="recordId">
+        <div class="form-grid">
+          <label>Assunto<input name="topic" required maxlength="120" placeholder="Ex.: Funções"></label>
+          <label>Matéria<input name="subject" required maxlength="80" placeholder="Ex.: Matemática"></label>
+          <label>Data em que estudou<input name="studiedAt" type="date" required></label>
+          <label>Agendamento<select name="frequency"><option value="1">Após 1 dia</option><option value="7">Após 7 dias</option><option value="30">Após 30 dias</option><option value="weekly">Toda semana</option></select></label>
+          <label class="weekly-day-field" hidden>Dia da semana<select name="weeklyDay"><option value="1">Segunda-feira</option><option value="2">Terça-feira</option><option value="3">Quarta-feira</option><option value="4">Quinta-feira</option><option value="5">Sexta-feira</option><option value="6">Sábado</option><option value="0">Domingo</option></select></label>
+          <label class="form-span">Observações<textarea name="notes" rows="2" maxlength="1000" placeholder="Anote o que deseja retomar."></textarea></label>
+        </div>
+        <p class="form-hint" id="review-date-preview">A data da revisão será calculada ao salvar.</p>
+        <div class="form-actions"><button class="key" type="submit">Agendar revisão →</button><button class="text-button" type="button" data-action="cancel-review-edit" hidden>Cancelar edição</button></div>
+      </form>
+    </section>
+    <section class="chapter">
+      <div class="block-heading"><div><span class="chapter-label ice">Sua agenda</span><h2 class="feature-title">Revisões pendentes e concluídas.</h2></div><label class="filter-label">Mostrar<select id="review-filter"><option value="pending">Pendentes</option><option value="all">Todas</option><option value="done">Concluídas</option></select></label></div>
+      <div id="reviews-list" class="agenda" aria-live="polite"></div>
+      <p class="empty-note" id="reviews-empty">Nenhuma revisão nesta lista ainda. Agende a primeira acima.</p>
+    </section>
+  </div></main>
+  <footer class="footer"><div class="footer-main"><div class="footer-copy"><a class="wordmark" href="../index.html"><span class="brand-mark"></span>mayanne linda</a><p>Agende revisões no seu ritmo e mantenha seu histórico pessoal.</p><p class="storage-note" id="storage-status" role="status">Verificando armazenamento local…</p></div><div class="footer-nav"><div><strong>Navegue</strong><a href="../index.html">Painel</a><a href="planejamento.html">Planejamento</a><a href="revisoes.html">Revisões</a></div><div><strong>Acompanhe</strong><a href="desempenho.html">Desempenho</a><a href="checklist-enem.html">Checklist ENEM</a><a href="informacoes.html">Informações</a></div></div></div><div class="footer-bottom">mayanne linda — seus dados ficam salvos neste navegador.</div><div class="aftermark" aria-hidden="true">mayanne linda</div></footer>
+  <script src="../assets/js/enem-data.js"></script><script src="../assets/js/script.js"></script>
+</body>
+</html>

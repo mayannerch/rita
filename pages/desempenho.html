@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mayanne linda | Desempenho de estudos</title>
+  <meta name="description" content="Registre suas sessões, questões e acertos para acompanhar seu desempenho de estudos.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/styles.css">
+</head>
+<body data-page="performance">
+  <header class="masthead"><nav class="nav-shell" aria-label="Navegação principal">
+    <a class="wordmark" href="../index.html"><span class="brand-mark"></span>mayanne linda</a>
+    <div class="nav-menu"><a href="../index.html">Painel</a><a href="planejamento.html">Planejamento</a><a href="revisoes.html">Revisões</a><a class="active" href="desempenho.html">Desempenho</a><a href="checklist-enem.html">Checklist ENEM</a><a href="informacoes.html">Informações</a></div>
+    <a class="key small nav-cta" href="checklist-enem.html">Acompanhar estudos</a>
+    <button class="menu-button" type="button" aria-label="Abrir menu" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><path d="M3 6h16M3 11h16M3 16h16" stroke="currentColor" stroke-width="1.5"/></svg></button>
+  </nav></header>
+  <main><div class="frame">
+    <section class="page-head no-rail"><span class="eyebrow">Exercícios + tipo de estudo</span><h1 class="section-title">Registre o que fez. Veja como evolui.</h1><p class="support">Guarde cada sessão de estudo, a quantidade de questões e seus acertos. Os indicadores são calculados a partir dos seus registros.</p></section>
+    <section class="chapter">
+      <div class="metric-grid" id="performance-metrics">
+        <article class="metric"><span>Taxa de acertos</span><strong id="accuracy-average">0%</strong></article>
+        <article class="metric"><span>Questões resolvidas</span><strong id="questions-total">0</strong></article>
+        <article class="metric"><span>Tempo registrado</span><strong id="performance-time">0h</strong></article>
+      </div>
+      <div class="section-intro"><span class="chapter-label lilac">Nova atividade</span><h2 class="feature-title">O que você estudou?</h2><p class="body-large">Os campos de questões e acertos são opcionais para sessões sem exercícios.</p></div>
+      <form class="data-form" id="session-form">
+        <input type="hidden" name="recordId">
+        <div class="form-grid">
+          <label>Matéria<input name="subject" required maxlength="80" placeholder="Ex.: Biologia"></label>
+          <label>Tipo de estudo<select name="type"><option value="Apostila / Teoria">Apostila / Teoria</option><option value="Exercícios">Exercícios</option><option value="Revisão">Revisão</option></select></label>
+          <label>Data<input name="date" type="date" required></label>
+          <label>Duração (minutos)<input name="minutes" type="number" min="1" max="1440" required placeholder="60"></label>
+          <label>Questões resolvidas<input name="questions" type="number" min="0" max="100000" value="0"></label>
+          <label>Acertos<input name="correct" type="number" min="0" max="100000" value="0"></label>
+          <label class="form-span">Observações<textarea name="notes" rows="2" maxlength="1000" placeholder="Anote pontos importantes desta sessão."></textarea></label>
+        </div>
+        <div class="form-actions"><button class="key" type="submit">Salvar atividade →</button><button class="text-button" type="button" data-action="cancel-session-edit" hidden>Cancelar edição</button></div>
+      </form>
+    </section>
+    <section class="chapter">
+      <div class="block-heading"><div><span class="chapter-label ice">Seu histórico</span><h2 class="feature-title">Atividades registradas.</h2></div><label class="filter-label">Tipo<select id="session-filter"><option value="all">Todos</option><option value="Apostila / Teoria">Apostila / Teoria</option><option value="Exercícios">Exercícios</option><option value="Revisão">Revisão</option></select></label></div>
+      <div class="history-scroll"><table class="history-table"><thead><tr><th>Data</th><th>Matéria</th><th>Tipo</th><th>Tempo</th><th>Questões</th><th>Acertos</th><th>Taxa</th><th>Ações</th></tr></thead><tbody id="session-history"></tbody></table></div>
+      <p class="empty-note" id="sessions-empty">Seu histórico está vazio. Salve uma sessão acima para começar a acompanhar seu desempenho.</p>
+      <div class="routine-summary"><h3>Distribuição do tempo por tipo</h3><div id="study-type-summary" class="progress-list"></div></div>
+    </section>
+  </div></main>
+  <footer class="footer"><div class="footer-main"><div class="footer-copy"><a class="wordmark" href="../index.html"><span class="brand-mark"></span>mayanne linda</a><p>Seu histórico é alimentado apenas pelos registros que você salvar.</p><p class="storage-note" id="storage-status" role="status">Verificando armazenamento local…</p></div><div class="footer-nav"><div><strong>Navegue</strong><a href="../index.html">Painel</a><a href="planejamento.html">Planejamento</a><a href="revisoes.html">Revisões</a></div><div><strong>Acompanhe</strong><a href="desempenho.html">Desempenho</a><a href="checklist-enem.html">Checklist ENEM</a><a href="informacoes.html">Informações</a></div></div></div><div class="footer-bottom">mayanne linda — seus dados ficam salvos neste navegador.</div><div class="aftermark" aria-hidden="true">mayanne linda</div></footer>
+  <script src="../assets/js/enem-data.js"></script><script src="../assets/js/script.js"></script>
+</body>
+</html>
