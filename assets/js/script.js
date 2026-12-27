@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "mayanne-linda-study-data-v1";
+  const THEME_KEY = "mayanne-linda-theme";
   const page = document.body.dataset.page;
   const syllabus = window.enemSyllabus;
   const checklistTopics = syllabus.flatMap((subject) =>
@@ -17,6 +18,39 @@
   );
   let data;
   let checklistRendered = false;
+  let availabilityDraft = null;
+  let routineEditing = false;
+  let studyChartRange = "week";
+  let studyChartAnchor = today();
+  let studyChartSelectedSubject = "";
+  let studyChartEntries = [];
+
+  function setupTheme() {
+    let theme = "light";
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (["light", "gray", "dark"].includes(saved)) theme = saved;
+    } catch (error) {
+      showStorageStatus(`Não foi possível carregar a aparência salva: ${error.message}`, true);
+    }
+    document.body.dataset.theme = theme;
+    const menu = document.querySelector(".nav-menu");
+    if (!menu) return;
+    const picker = document.createElement("label");
+    picker.className = "theme-switcher";
+    picker.innerHTML = `<span>Aparência</span><select aria-label="Escolher aparência"><option value="light">Claro</option><option value="gray">Cinza</option><option value="dark">Escuro</option></select>`;
+    const select = picker.querySelector("select");
+    select.value = theme;
+    select.addEventListener("change", () => {
+      document.body.dataset.theme = select.value;
+      try {
+        localStorage.setItem(THEME_KEY, select.value);
+      } catch (error) {
+        showStorageStatus(`Não foi possível salvar a aparência: ${error.message}`, true);
+      }
+    });
+    menu.append(picker);
+  }
 
   function slug(value) {
     return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -82,6 +116,8 @@
       parsed.planning.activities = Array.isArray(parsed.planning.activities) ? parsed.planning.activities : [];
       parsed.planning.view = parsed.planning.view === "monthly" ? "monthly" : "weekly";
       parsed.planning.anchorDate = parsed.planning.anchorDate || today();
+      if (!parsed.planning.previous || !Array.isArray(parsed.planning.previous.activities) ||
+        !Array.isArray(parsed.planning.previous.availability)) delete parsed.planning.previous;
     }
     return parsed;
   }
@@ -207,6 +243,14 @@
     "Humanas": "#4d86d8",
     "Redação": "#43b7b4"
   };
+  const subjectPalette = Object.values(subjectColors);
+
+  function subjectColor(subject) {
+    if (subjectColors[subject]) return subjectColors[subject];
+    let hash = 0;
+    for (const character of String(subject)) hash = (hash * 31 + character.charCodeAt(0)) | 0;
+    return subjectPalette[Math.abs(hash) % subjectPalette.length];
+  }
 
   function dateFromKey(dateString) {
     const [year, month, day] = dateString.split("-").map(Number);
@@ -277,23 +321,29 @@
     const names = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
     const grid = document.getElementById("availability-grid");
     if (!grid) return;
+    const availability = availabilityDraft || data.planning.availability;
     grid.innerHTML = names.map((name, index) => {
-      const minutes = Number(data.planning.availability[index] || 0);
+      const minutes = Number(availability[index] || 0);
       return `<article class="availability-card"><strong>${name}</strong><div class="availability-control"><button type="button" data-availability-adjust="-30" data-day-index="${index}" aria-label="Diminuir ${name}">−</button><span>${minutesLabel(minutes)}</span><button type="button" data-availability-adjust="30" data-day-index="${index}" aria-label="Aumentar ${name}">+</button></div></article>`;
     }).join("");
-    const total = data.planning.availability.reduce((sum, minutes) => sum + Number(minutes || 0), 0);
+    const total = availability.reduce((sum, minutes) => sum + Number(minutes || 0), 0);
     document.getElementById("availability-total").textContent = minutesLabel(total);
+    const finishButton = document.getElementById("finish-routine");
+    if (finishButton) finishButton.textContent = routineEditing ? "Salvar disponibilidade →" : "Continuar para o planejamento →";
+    const cancelButton = document.getElementById("cancel-routine-edit");
+    if (cancelButton) cancelButton.hidden = !routineEditing;
   }
 
   function renderPlanningActivityCard(activity) {
-    const color = subjectColors[activity.subject] || subjectColors.Matemática;
-    return `<article class="activity-card ${activity.done ? "done" : ""}" style="--subject-color:${color}">
+    const color = subjectColor(activity.subject);
+    const overdue = !activity.done && activity.date < today();
+    return `<article class="activity-card ${activity.done ? "done" : ""} ${overdue ? "overdue" : ""}" data-activity-id="${escapeHtml(activity.id)}" style="--subject-color:${color}" tabindex="0" aria-label="Ver atividade: ${escapeHtml(activity.content)}">
       <div class="activity-card-head">
         <label><input type="checkbox" data-planning-toggle="${escapeHtml(activity.id)}" ${activity.done ? "checked" : ""}><strong class="activity-content">${escapeHtml(activity.content)}</strong></label>
         <div class="activity-actions"><button type="button" data-action="edit-planning" data-id="${escapeHtml(activity.id)}" aria-label="Editar atividade">✎</button><button type="button" data-action="delete-planning" data-id="${escapeHtml(activity.id)}" aria-label="Excluir atividade">×</button></div>
       </div>
       <span>${activity.time ? escapeHtml(activity.time) + " · " : ""}${minutesLabel(Number(activity.duration))}</span>
-      <span class="activity-subject">${escapeHtml(activity.subject)}</span>
+      <span class="activity-subject">${escapeHtml(activity.subject)}${overdue ? " · Atrasada" : activity.done ? " · Concluída" : " · Pendente"}</span>
     </article>`;
   }
 
@@ -311,10 +361,13 @@
       const activities = dayActivities(dateString);
       const planned = plannedMinutes(dateString);
       const available = availabilityMinutes(dateString);
-      const complete = activities.length > 0 && activities.every((activity) => activity.done);
-      return `<section class="week-day ${dateString === today() ? "today" : ""} ${complete ? "complete" : ""}">
+      const completed = activities.filter((activity) => activity.done).length;
+      const status = !activities.length ? "empty" : completed === activities.length ? "complete" : completed ? "partial" : "pending";
+      const dayColor = activities.length ? `--day-color:${subjectColor(activities[0].subject)}` : "";
+      return `<section class="week-day ${dateString === today() ? "today" : ""} ${status}" style="${dayColor}">
         <div class="week-day-head"><div><strong>${label}</strong><span>${String(date.getDate()).padStart(2, "0")}</span></div><div class="day-capacity ${planned > available ? "over" : ""}">${minutesLabel(planned)}<br>/${minutesLabel(available)}</div></div>
-        ${activities.map(renderPlanningActivityCard).join("") || `<span class="activity-subject" style="color:#a5abb6">Sem atividades</span>`}
+        ${activities.map(renderPlanningActivityCard).join("") || `<span class="activity-subject no-activities">Sem atividades</span>`}
+        <button type="button" class="day-add-button" data-add-date="${dateString}" aria-label="Adicionar atividade em ${label} ${date.getDate()}">+ Adicionar</button>
       </section>`;
     }).join("");
   }
@@ -334,11 +387,15 @@
       date.setDate(gridStart.getDate() + index);
       const dateString = dateKey(date);
       const activities = dayActivities(dateString);
+      const completed = activities.filter((activity) => activity.done).length;
+      const status = !activities.length ? "empty" : completed === activities.length ? "complete" : completed ? "partial" : "pending";
+      const dayColor = activities.length ? `--day-color:${subjectColor(activities[0].subject)}` : "";
       const dots = activities.slice(0, 8).map((activity) =>
-        `<span class="month-dot ${activity.done ? "done" : ""}" style="--subject-color:${subjectColors[activity.subject] || subjectColors.Matemática}" title="${escapeHtml(activity.subject)}"></span>`
+        `<span class="month-dot ${activity.done ? "done" : ""}" style="--subject-color:${subjectColor(activity.subject)}" title="${escapeHtml(activity.subject)}"></span>`
       ).join("");
-      markup += `<div class="month-day ${date.getMonth() !== month ? "outside" : ""} ${dateString === today() ? "today" : ""}" data-month-date="${dateString}">
-        <strong class="month-day-number">${date.getDate()}</strong><div class="month-dots">${dots}</div>${activities.length ? `<span class="month-day-count">${activities.length} atividade${activities.length === 1 ? "" : "s"}</span>` : ""}
+      const ariaStatus = status === "empty" ? "sem atividades" : status === "complete" ? "concluído" : status === "partial" ? "parcialmente concluído" : "pendente";
+      markup += `<div class="month-day ${date.getMonth() !== month ? "outside" : ""} ${dateString === today() ? "today" : ""} ${status}" style="${dayColor}" data-month-date="${dateString}" role="button" tabindex="0" aria-label="${formatDate(dateString)}, ${ariaStatus}">
+        <strong class="month-day-number">${date.getDate()}</strong><div class="month-dots">${dots}</div>${activities.length ? `<span class="month-day-count">${completed}/${activities.length} concluídas</span>` : ""}
       </div>`;
     }
     markup += "</div>";
@@ -402,6 +459,9 @@
       `).join("");
     }
 
+    const restoreButton = document.getElementById("restore-planning");
+    if (restoreButton) restoreButton.hidden = !data.planning.previous;
+
     document.querySelectorAll("[data-planning-view]").forEach((button) => {
       button.classList.toggle("active", button.dataset.planningView === data.planning.view);
     });
@@ -410,6 +470,25 @@
     renderPlanningMetrics();
     if (data.planning.view === "monthly") renderMonthlyCalendar();
     else renderWeeklyCalendar();
+    const monthlyPanel = document.getElementById("monthly-day-panel");
+    if (monthlyPanel && !monthlyPanel.hidden && data.planning.selectedMonthDate) {
+      renderMonthlyDayPanel(data.planning.selectedMonthDate);
+    }
+  }
+
+  function renderMonthlyDayPanel(dateString) {
+    const panel = document.getElementById("monthly-day-panel");
+    const activities = dayActivities(dateString);
+    document.getElementById("monthly-day-title").textContent = formatDate(dateString);
+    document.getElementById("monthly-day-list").innerHTML = activities.length
+      ? activities.map((activity) => `<article class="monthly-day-item ${activity.done ? "done" : ""} ${!activity.done && activity.date < today() ? "overdue" : ""}" data-activity-id="${escapeHtml(activity.id)}" tabindex="0" style="--subject-color:${subjectColor(activity.subject)}">
+          <input type="checkbox" data-planning-toggle="${escapeHtml(activity.id)}" ${activity.done ? "checked" : ""}>
+          <div><strong>${escapeHtml(activity.content)}</strong><span>${escapeHtml(activity.subject)} · ${activity.time ? escapeHtml(activity.time) + " · " : ""}${minutesLabel(Number(activity.duration))}${!activity.done && activity.date < today() ? " · Atrasada" : activity.done ? " · Concluída" : " · Pendente"}</span></div>
+          <div class="activity-actions"><button type="button" data-action="edit-planning" data-id="${escapeHtml(activity.id)}" aria-label="Editar">✎</button><button type="button" data-action="delete-planning" data-id="${escapeHtml(activity.id)}" aria-label="Excluir">×</button></div>
+        </article>`).join("")
+      : `<p class="empty-note">Nenhuma atividade neste dia.</p>`;
+    document.getElementById("monthly-day-list").insertAdjacentHTML("beforeend", `<button type="button" class="day-add-button panel-add" data-add-date="${dateString}">+ Adicionar atividade</button>`);
+    panel.hidden = false;
   }
 
   function reviewFrequencyLabel(review) {
@@ -435,6 +514,100 @@
     `).join("");
   }
 
+  function studyPeriodInfo() {
+    const anchor = dateFromKey(studyChartAnchor);
+    let start;
+    let end;
+    let label;
+    if (studyChartRange === "day") {
+      start = studyChartAnchor;
+      end = shiftDate(start, 1);
+      label = `Dia · ${formatDate(start)}`;
+    } else if (studyChartRange === "week") {
+      start = mondayOf(studyChartAnchor);
+      end = shiftDate(start, 7);
+      label = `Semana · ${formatDate(start)} – ${formatDate(shiftDate(end, -1))}`;
+    } else if (studyChartRange === "month") {
+      start = dateKey(new Date(anchor.getFullYear(), anchor.getMonth(), 1, 12));
+      end = dateKey(new Date(anchor.getFullYear(), anchor.getMonth() + 1, 1, 12));
+      label = anchor.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+      label = `Mês · ${label.charAt(0).toUpperCase()}${label.slice(1)}`;
+    } else if (studyChartRange === "year") {
+      start = dateKey(new Date(anchor.getFullYear(), 0, 1, 12));
+      end = dateKey(new Date(anchor.getFullYear() + 1, 0, 1, 12));
+      label = `Ano · ${anchor.getFullYear()}`;
+    } else {
+      label = "Todo o período";
+    }
+    return { start, end, label };
+  }
+
+  function selectStudyChartSubject(subject) {
+    studyChartSelectedSubject = studyChartSelectedSubject === subject ? "" : subject;
+    renderStudyChart();
+  }
+
+  function renderStudyChart() {
+    const range = document.getElementById("study-period").value;
+    studyChartRange = range;
+    const period = studyPeriodInfo();
+    const previous = document.getElementById("study-period-previous");
+    const next = document.getElementById("study-period-next");
+    previous.disabled = range === "all";
+    next.disabled = range === "all";
+    document.getElementById("study-chart-period").textContent = period.label;
+
+    const minutesBySubject = new Map();
+    data.sessions.forEach((session) => {
+      if (range !== "all" && (session.date < period.start || session.date >= period.end)) return;
+      const subject = String(session.subject || "Sem matéria");
+      minutesBySubject.set(subject, (minutesBySubject.get(subject) || 0) + Number(session.minutes || 0));
+    });
+    studyChartEntries = [...minutesBySubject.entries()]
+      .map(([subject, minutes]) => ({ subject, minutes, color: subjectColor(subject) }))
+      .sort((a, b) => b.minutes - a.minutes || a.subject.localeCompare(b.subject, "pt-BR"));
+    const total = studyChartEntries.reduce((sum, entry) => sum + entry.minutes, 0);
+    const empty = studyChartEntries.length === 0;
+    document.getElementById("study-chart-empty").hidden = !empty;
+    document.getElementById("study-chart-visual").hidden = empty;
+    document.getElementById("study-chart-total").textContent = minutesLabel(total);
+
+    const svg = document.getElementById("study-pie-chart");
+    if (studyChartEntries.length === 1) {
+      const entry = studyChartEntries[0];
+      svg.innerHTML = `<circle class="study-pie-slice ${studyChartSelectedSubject === entry.subject ? "selected" : ""}" cx="100" cy="100" r="88" fill="${entry.color}" data-chart-subject="${escapeHtml(entry.subject)}" role="button" tabindex="0" aria-pressed="${studyChartSelectedSubject === entry.subject}" aria-label="${escapeHtml(entry.subject)}, ${minutesLabel(entry.minutes)}, ${percent(entry.minutes, total)}%"></circle><circle class="study-pie-hole" cx="100" cy="100" r="56"></circle>`;
+    } else {
+      let startAngle = -90;
+      const slices = studyChartEntries.map((entry) => {
+        const angle = entry.minutes / total * 360;
+        const endAngle = startAngle + angle;
+        const radians = (value) => value * Math.PI / 180;
+        const startX = 100 + 88 * Math.cos(radians(startAngle));
+        const startY = 100 + 88 * Math.sin(radians(startAngle));
+        const endX = 100 + 88 * Math.cos(radians(endAngle));
+        const endY = 100 + 88 * Math.sin(radians(endAngle));
+        const path = `M 100 100 L ${startX.toFixed(3)} ${startY.toFixed(3)} A 88 88 0 ${angle > 180 ? 1 : 0} 1 ${endX.toFixed(3)} ${endY.toFixed(3)} Z`;
+        const selected = studyChartSelectedSubject === entry.subject;
+        startAngle = endAngle;
+        return `<path class="study-pie-slice ${selected ? "selected" : ""}" d="${path}" fill="${entry.color}" data-chart-subject="${escapeHtml(entry.subject)}" role="button" tabindex="0" aria-pressed="${selected}" aria-label="${escapeHtml(entry.subject)}, ${minutesLabel(entry.minutes)}, ${percent(entry.minutes, total)}%"></path>`;
+      }).join("");
+      svg.innerHTML = `${slices}<circle class="study-pie-hole" cx="100" cy="100" r="56"></circle>`;
+    }
+    svg.setAttribute("aria-label", `Distribuição do tempo no período: ${period.label}`);
+    document.getElementById("study-chart-legend").innerHTML = studyChartEntries.map((entry) => {
+      const selected = studyChartSelectedSubject === entry.subject;
+      return `<button type="button" class="study-chart-legend-item ${selected ? "selected" : ""}" style="--subject-color:${entry.color}" data-chart-subject="${escapeHtml(entry.subject)}" aria-pressed="${selected}">
+        <span class="study-chart-swatch"></span><span class="study-chart-subject">${escapeHtml(entry.subject)}</span><strong>${minutesLabel(entry.minutes)}</strong><small>${percent(entry.minutes, total)}%</small>
+      </button>`;
+    }).join("");
+
+    const selectedEntry = studyChartEntries.find((entry) => entry.subject === studyChartSelectedSubject);
+    if (!selectedEntry) studyChartSelectedSubject = "";
+    document.getElementById("study-chart-selection").textContent = selectedEntry
+      ? `${selectedEntry.subject}: ${minutesLabel(selectedEntry.minutes)} · ${percent(selectedEntry.minutes, total)}% do período.`
+      : "Selecione uma fatia para ver o tempo da matéria.";
+  }
+
   function renderPerformance() {
     const totalQuestions = data.sessions.reduce((sum, session) => sum + Number(session.questions || 0), 0);
     const totalCorrect = data.sessions.reduce((sum, session) => sum + Number(session.correct || 0), 0);
@@ -442,6 +615,7 @@
     document.getElementById("accuracy-average").textContent = `${percent(totalCorrect, totalQuestions)}%`;
     document.getElementById("questions-total").textContent = totalQuestions;
     document.getElementById("performance-time").textContent = minutesLabel(totalMinutes);
+    renderStudyChart();
 
     const filter = document.getElementById("session-filter").value;
     const sessions = [...data.sessions].filter((session) => filter === "all" || session.type === filter)
@@ -725,10 +899,30 @@
     if (action === "delete-planning") {
       if (window.confirm("Excluir esta atividade do planejamento? Esta ação não pode ser desfeita.")) {
         update((next) => {
+          next.planning.previous = {
+            activities: JSON.parse(JSON.stringify(next.planning.activities)),
+            availability: [...next.planning.availability]
+          };
           next.planning.activities = next.planning.activities.filter((activity) => activity.id !== id);
         });
       }
     }
+  }
+
+  function shiftStudyChartPeriod(amount) {
+    if (studyChartRange === "all") return;
+    if (studyChartRange === "day") {
+      studyChartAnchor = shiftDate(studyChartAnchor, amount);
+    } else if (studyChartRange === "week") {
+      studyChartAnchor = shiftDate(studyChartAnchor, amount * 7);
+    } else {
+      const anchor = dateFromKey(studyChartAnchor);
+      const months = studyChartRange === "month" ? amount : 0;
+      const years = studyChartRange === "year" ? amount : 0;
+      studyChartAnchor = dateKey(new Date(anchor.getFullYear() + years, anchor.getMonth() + months, 1, 12));
+    }
+    studyChartSelectedSubject = "";
+    renderStudyChart();
   }
 
   function updateReviewFields() {
@@ -864,6 +1058,10 @@
         notes: form.elements.namedItem("notes").value.trim()
       };
       const saved = update((next) => {
+        next.planning.previous = {
+          activities: JSON.parse(JSON.stringify(next.planning.activities)),
+          availability: [...next.planning.availability]
+        };
         const existing = next.planning.activities.find((item) => item.id === id);
         if (existing) Object.assign(existing, activity);
         else next.planning.activities.push({ id: makeId(), done: false, ...activity });
@@ -879,12 +1077,47 @@
     });
 
     document.getElementById("finish-routine")?.addEventListener("click", () => {
-      update((next) => { next.planning.setupComplete = true; });
+      const saved = update((next) => {
+        if (availabilityDraft) {
+          next.planning.previous = {
+            activities: JSON.parse(JSON.stringify(next.planning.activities)),
+            availability: [...next.planning.availability]
+          };
+          next.planning.availability = [...availabilityDraft];
+        }
+        next.planning.setupComplete = true;
+      });
+      if (!saved) return;
+      availabilityDraft = null;
+      routineEditing = false;
+      renderPlanningAvailability();
     });
     document.getElementById("edit-routine")?.addEventListener("click", () => {
+      availabilityDraft = [...data.planning.availability];
+      routineEditing = true;
       document.getElementById("routine-setup").hidden = false;
       document.getElementById("planner-workspace").hidden = true;
+      renderPlanningAvailability();
       document.getElementById("routine-setup").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    document.getElementById("cancel-routine-edit")?.addEventListener("click", () => {
+      availabilityDraft = null;
+      routineEditing = false;
+      document.getElementById("routine-setup").hidden = true;
+      document.getElementById("planner-workspace").hidden = false;
+      renderPlanningAvailability();
+    });
+    document.getElementById("restore-planning")?.addEventListener("click", () => {
+      if (!data.planning.previous || !window.confirm("Restaurar a versão anterior do planejamento? A versão atual ficará disponível para desfazer a restauração.")) return;
+      update((next) => {
+        const current = {
+          activities: JSON.parse(JSON.stringify(next.planning.activities)),
+          availability: [...next.planning.availability]
+        };
+        next.planning.activities = JSON.parse(JSON.stringify(next.planning.previous.activities));
+        next.planning.availability = [...next.planning.previous.availability];
+        next.planning.previous = current;
+      });
     });
 
     document.querySelectorAll("[data-planning-view]").forEach((button) => {
@@ -965,6 +1198,24 @@
 
     document.getElementById("review-filter")?.addEventListener("change", renderReviews);
     document.getElementById("session-filter")?.addEventListener("change", renderPerformance);
+    document.getElementById("study-period")?.addEventListener("change", (event) => {
+      studyChartRange = event.currentTarget.value;
+      studyChartSelectedSubject = "";
+      renderStudyChart();
+    });
+    document.getElementById("study-period-previous")?.addEventListener("click", () => shiftStudyChartPeriod(-1));
+    document.getElementById("study-period-next")?.addEventListener("click", () => shiftStudyChartPeriod(1));
+    document.getElementById("study-chart-visual")?.addEventListener("click", (event) => {
+      const selected = event.target.closest("[data-chart-subject]");
+      if (selected) selectStudyChartSubject(selected.dataset.chartSubject);
+    });
+    document.getElementById("study-chart-visual")?.addEventListener("keydown", (event) => {
+      const selected = event.target.closest("[data-chart-subject]");
+      if (selected && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        selectStudyChartSubject(selected.dataset.chartSubject);
+      }
+    });
     document.getElementById("information-filter")?.addEventListener("change", renderInformation);
     document.getElementById("checklist-filter")?.addEventListener("change", renderChecklist);
     document.getElementById("checklist-search")?.addEventListener("input", renderChecklist);
@@ -974,27 +1225,29 @@
       if (availabilityButton) {
         const dayIndex = Number(availabilityButton.dataset.dayIndex);
         const adjustment = Number(availabilityButton.dataset.availabilityAdjust);
-        update((next) => {
-          next.planning.availability[dayIndex] = Math.max(0, Math.min(24 * 60, Number(next.planning.availability[dayIndex] || 0) + adjustment));
-        });
+        if (availabilityDraft) {
+          availabilityDraft[dayIndex] = Math.max(0, Math.min(24 * 60, Number(availabilityDraft[dayIndex] || 0) + adjustment));
+          renderPlanningAvailability();
+        } else {
+          update((next) => {
+            next.planning.availability[dayIndex] = Math.max(0, Math.min(24 * 60, Number(next.planning.availability[dayIndex] || 0) + adjustment));
+          });
+        }
         return;
       }
 
       const monthDay = event.target.closest("[data-month-date]");
       if (monthDay && page === "planning") {
+        if (event.target.closest(".activity-actions, input, button")) return;
         const dateString = monthDay.dataset.monthDate;
         data.planning.selectedMonthDate = dateString;
-        const panel = document.getElementById("monthly-day-panel");
-        const activities = dayActivities(dateString);
-        document.getElementById("monthly-day-title").textContent = formatDate(dateString);
-        document.getElementById("monthly-day-list").innerHTML = activities.length
-          ? activities.map((activity) => `<article class="monthly-day-item ${activity.done ? "done" : ""}" style="--subject-color:${subjectColors[activity.subject] || subjectColors.Matemática}">
-              <input type="checkbox" data-planning-toggle="${escapeHtml(activity.id)}" ${activity.done ? "checked" : ""}>
-              <div><strong>${escapeHtml(activity.content)}</strong><span>${escapeHtml(activity.subject)} · ${activity.time ? escapeHtml(activity.time) + " · " : ""}${minutesLabel(Number(activity.duration))}</span></div>
-              <div class="activity-actions"><button type="button" data-action="edit-planning" data-id="${escapeHtml(activity.id)}" aria-label="Editar">✎</button><button type="button" data-action="delete-planning" data-id="${escapeHtml(activity.id)}" aria-label="Excluir">×</button></div>
-            </article>`).join("")
-          : `<p class="empty-note">Nenhuma atividade neste dia.</p><button type="button" class="key" data-add-date="${dateString}">+ Adicionar atividade</button>`;
-        panel.hidden = false;
+        renderMonthlyDayPanel(dateString);
+        return;
+      }
+
+      const activityCard = event.target.closest("[data-activity-id]");
+      if (activityCard && !event.target.closest("button, input")) {
+        openPlanningModal(activityCard.dataset.activityId);
         return;
       }
 
@@ -1008,6 +1261,21 @@
     document.addEventListener("click", (event) => {
       const button = event.target.closest("[data-action]");
       if (button) handleAction(button);
+    });
+
+    document.addEventListener("keydown", (event) => {
+      const monthDay = event.target.closest("[data-month-date]");
+      if (monthDay && event.target === monthDay && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        data.planning.selectedMonthDate = monthDay.dataset.monthDate;
+        renderMonthlyDayPanel(monthDay.dataset.monthDate);
+        return;
+      }
+      const activityCard = event.target.closest("[data-activity-id]");
+      if (activityCard && event.target === activityCard && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        openPlanningModal(activityCard.dataset.activityId);
+      }
     });
 
     document.addEventListener("change", (event) => {
@@ -1074,6 +1342,7 @@
     });
   }
 
+  setupTheme();
   try {
     if (!Array.isArray(syllabus) || !checklistTopics.length) throw new Error("A lista de conteúdos do checklist não foi carregada.");
     data = loadData();
@@ -1081,7 +1350,6 @@
     showStorageStatus(error.message, true);
     return;
   }
-
   showStorageStatus("Os dados ficam salvos neste navegador e dispositivo.", false);
   setupEvents();
   renderPage();
