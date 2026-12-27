@@ -30,7 +30,7 @@
         <div class="availability-grid" id="availability-grid"></div>
         <div class="setup-footer">
           <div><span>Total de horas semanais disponíveis</span><strong id="availability-total">0h</strong></div>
-          <button type="button" class="key" id="finish-routine">Continuar para o planejamento →</button>
+          <div class="routine-actions"><button type="button" class="key" id="finish-routine">Continuar para o planejamento →</button><button type="button" class="outline-key" id="cancel-routine-edit" hidden>Cancelar edição</button></div>
         </div>
       </div>
 
@@ -64,7 +64,7 @@
         <div class="planner-notice" id="planner-notice" role="status" aria-live="polite"></div>
         <div class="weekly-calendar" id="weekly-calendar"></div>
         <div class="monthly-calendar" id="monthly-calendar" hidden></div>
-        <button type="button" class="edit-routine-button" id="edit-routine">Editar disponibilidade semanal</button>
+        <div class="planning-footer-actions"><button type="button" class="edit-routine-button" id="edit-routine">Editar planejamento semanal</button><button type="button" class="edit-routine-button" id="restore-planning" hidden>Restaurar planejamento anterior</button></div>
       </div>
     </section>
 
@@ -97,7 +97,7 @@
     </div>
 
     <section class="chapter planning-legacy">
-      <div class="section-intro"><span class="chapter-label">Meta semanal</span><h2 class="feature-title">Um objetivo que cabe na sua rotina.</h2><p class="body-large">Escolha quantas horas pretende estudar nesta semana. O painel acompanha o tempo que você registrar nas atividades.</p></div>
+      <div class="section-intro"><span class="chapter-label">Meta semanal</span><p class="body-large">Escolha quantas horas pretende estudar nesta semana. O painel acompanha o tempo que você registrar nas atividades.</p></div>
       <form class="inline-form goal-form" id="weekly-goal-form">
         <label for="weekly-goal">Horas de estudo por semana</label>
         <div class="form-row"><input id="weekly-goal" name="weeklyGoal" type="number" min="1" max="168" step="1" required placeholder="Ex.: 15"><button class="key" type="submit">Salvar meta →</button></div>
@@ -105,7 +105,7 @@
       <div class="goal-progress"><div class="progress-meta"><span>Tempo registrado nesta semana</span><strong id="weekly-progress-label">0h / 0h</strong></div><div class="track"><div class="fill blue" id="weekly-progress-bar"></div></div></div>
     </section>
     <section class="chapter">
-      <span class="chapter-label lilac">Ciclo de estudos</span><h2 class="feature-title">Sua próxima matéria, na ordem que preferir.</h2><p class="body-large">Adicione disciplinas e duração. Use as setas para mudar a ordem e marque as etapas concluídas.</p>
+      <span class="chapter-label lilac">Ciclo de estudos</span><p class="body-large">Adicione disciplinas e duração. Use as setas para mudar a ordem e marque as etapas concluídas.</p>
       <form class="data-form" id="cycle-form">
         <input type="hidden" name="recordId">
         <div class="form-grid">
