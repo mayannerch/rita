@@ -1181,10 +1181,13 @@
       return `<svg viewBox="0 0 180 108" fill="none" aria-hidden="true"><rect x="22" y="13" width="136" height="82" rx="18" fill="#dce8ff"/><circle cx="49" cy="36" r="13" fill="#fff"/><path d="M43 36h12m-6-6v12" stroke="#4d86d8" stroke-width="2.5" stroke-linecap="round"/><rect x="76" y="25" width="62" height="22" rx="7" fill="#fff"/><path d="M86 36h21m9 0h12" stroke="#a8bdea" stroke-width="3" stroke-linecap="round"/><rect x="38" y="59" width="29" height="23" rx="6" fill="#fff"/><path d="m47 70 5 5 9-11" stroke="#54b875" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="77" y="58" width="25" height="25" rx="7" fill="#8265d8"/><path d="M84 70h11m-5.5-5.5v11" stroke="#fff" stroke-width="2" stroke-linecap="round"/><rect x="111" y="58" width="26" height="25" rx="7" fill="#f3b84b"/><path d="M118 70h12" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><path d="m29 19 3-7 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#df9ac1"/><circle cx="153" cy="78" r="7" fill="#efb2a1"/></svg>`;
     }
     if (theme.art === "nature") {
-      return `<svg viewBox="0 0 160 108" fill="none" aria-hidden="true"><path d="M80 54 48 31m32 23 32-23M80 54 48 77m32-23 32 23" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="80" cy="54" r="13" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2.5"/><circle cx="44" cy="28" r="9" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2.5"/><circle cx="116" cy="28" r="9" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2.5"/><circle cx="44" cy="80" r="9" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2.5"/><circle cx="116" cy="80" r="9" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2.5"/><path d="M32 54h-8m112 0h-8M80 14v-7m0 94v-7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+      return `<svg viewBox="0 0 180 108" fill="none" aria-hidden="true"><rect x="22" y="13" width="136" height="82" rx="18" fill="#e3f1e8"/><circle cx="145" cy="27" r="8" fill="#fff"/><path d="m145 21 1.5 4.5L151 27l-4.5 1.5L145 33l-1.5-4.5L139 27l4.5-1.5L145 21Z" fill="#f3b84b"/><path d="M57 28v15L42 72c-2.5 5.2 1.3 11 7 11h29c5.7 0 9.5-5.8 7-11L70 43V28" fill="#fff" stroke="#3d9b78" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="m48 68 8-15h14l8 15c1.7 3.4-.7 7-4.4 7H52.4c-3.7 0-6.1-3.6-4.4-7Z" fill="#f3b84b"/><path d="M57 28h13" stroke="#3d9b78" stroke-width="2.5" stroke-linecap="round"/><circle cx="58" cy="63" r="2" fill="#fff"/><circle cx="67" cy="59" r="2.5" fill="#fff"/><path d="M119 52c0-11 20-11 20 0s-20 11-20 0Z" stroke="#4d86d8" stroke-width="2.5"/><path d="M129 42c11 0 11 20 0 20s-11-20 0-20Z" stroke="#df6670" stroke-width="2.5"/><circle cx="129" cy="52" r="4" fill="#3d9b78"/><circle cx="119" cy="52" r="3" fill="#f39a3f"/><circle cx="139" cy="52" r="3" fill="#8265d8"/><path d="m33 37 2-5 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#df9ac1"/><circle cx="107" cy="78" r="4" fill="#54b875"/><path d="M107 74c-4-7-1-11 4-12 1 5 0 9-4 12Zm0 0c4-5 8-5 11-2-2 4-6 5-11 2Z" fill="#54b875"/></svg>`;
     }
     if (theme.art === "humanities") {
       return `<svg viewBox="0 0 180 108" fill="none" aria-hidden="true"><path d="M24 28c21-6 39-3 53 8v55c-14-11-32-14-53-8V28Zm132 0c-21-6-39-3-53 8v55c14-11 32-14 53-8V28Z" fill="#fff" stroke="#b9875a" stroke-width="2.5" stroke-linejoin="round"/><path d="M36 42c12-2 23 0 32 5m-32 8c12-2 23 0 32 5m44-18c9-5 20-7 32-5m-32 18c9-5 20-7 32-5" stroke="#d4ad3f" stroke-width="2.5" stroke-linecap="round"/><circle cx="89" cy="37" r="17" fill="#d9e8f4" stroke="#6b9eb6" stroke-width="2.5"/><path d="M72 37h34M89 20c-5 5-7 11-7 17s2 12 7 17m0-34c5 5 7 11 7 17s-2 12-7 17" stroke="#6b9eb6" stroke-width="1.8"/><path d="M69 89h43" stroke="#b9875a" stroke-width="3" stroke-linecap="round"/><circle cx="145" cy="17" r="5" fill="#d96fa8"/><path d="m34 15 3-7 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#df6670"/></svg>`;
+    }
+    if (theme.art === "languages") {
+      return `<svg viewBox="0 0 180 108" fill="none" aria-hidden="true"><rect x="22" y="13" width="136" height="82" rx="18" fill="#f8e5e8"/><path d="M35 32h29a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8H51l-9 8v-8h-7a8 8 0 0 1-8-8V40a8 8 0 0 1 8-8Z" fill="#fff" stroke="#df6670" stroke-width="2.5" stroke-linejoin="round"/><circle cx="41" cy="47" r="2.5" fill="#df6670"/><circle cx="50" cy="47" r="2.5" fill="#d4ad3f"/><circle cx="59" cy="47" r="2.5" fill="#9a72d6"/><path d="M76 37c-8-5-17-6-27-4v39c10-2 19-1 27 4m0-39c8-5 17-6 27-4v39c-10-2-19-1-27 4m0-39v39" fill="#fff" stroke="#df6670" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M56 45c6-1 11 0 15 3m-15 8c6-1 11 0 15 3m10-14c4-3 9-4 15-3m-15 11c4-3 9-4 15-3" stroke="#e8a7b0" stroke-width="2.5" stroke-linecap="round"/><path d="m124 72 16-31c1.8-3.5 6-4.8 9.5-3 3.5 1.8 4.8 6 3 9.5l-16 31-14 8 1.5-14.5Z" fill="#f3b84b" stroke="#c88931" stroke-width="2" stroke-linejoin="round"/><path d="m124 72 12 6m4-37 10 5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="m112 26 2-5 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#8265d8"/><circle cx="43" cy="82" r="4" fill="#54b875"/><path d="m103 77 2-5 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#df9ac1"/></svg>`;
     }
     if (theme.art === "essay") {
       return `<svg viewBox="0 0 180 108" fill="none" aria-hidden="true"><rect x="30" y="14" width="101" height="82" rx="13" fill="#fff" stroke="#e4bdd5" stroke-width="2.5"/><path d="M48 33h58M48 46h58M48 59h42M48 72h49" stroke="#e8dce6" stroke-width="3" stroke-linecap="round"/><path d="m117 75 29-40c3-4 9-5 13-2s5 9 2 13l-29 40-20 9 5-20Z" fill="#d96fa8"/><path d="m117 75 15 11m14-51 15 11" stroke="#9e557c" stroke-width="2.5" stroke-linecap="round"/><path d="m38 24 2-5 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#f3b84b"/><circle cx="41" cy="87" r="4" fill="#9a72d6"/><path d="M140 86c7 0 12 5 12 11" stroke="#d96fa8" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -1195,7 +1198,7 @@
   function checklistTopicMatches(topic, filter, query) {
     const done = topicState(topic.id).done;
     const matchesStatus = filter === "all" || (filter === "done" ? done : !done);
-    const searchable = `${topic.title} ${topic.group} ${topic.subject}`.toLocaleLowerCase("pt-BR");
+    const searchable = `${topic.title} ${topic.group} ${topic.subject} ${topic.area}`.toLocaleLowerCase("pt-BR");
     return matchesStatus && (!query || searchable.includes(query));
   }
 
@@ -1261,7 +1264,21 @@
     viewTitle.textContent = subjectName ? `Conteúdos · ${subjectName}` : area ? `Matérias · ${area}` : "Explore as áreas para começar.";
 
     if (!area) {
-      content.innerHTML = `<div class="checklist-browse-prompt"><span class="checklist-prompt-icon" aria-hidden="true">✦</span><div><strong>Seu próximo passo começa por uma área.</strong><p>Escolha um dos cards acima para ver as matérias e organizar seus estudos.</p></div></div>`;
+      if (query || filter !== "all") {
+        const matches = checklistTopics.filter((topic) => checklistTopicMatches(topic, filter, query));
+        const resultList = matches.map((topic) => `
+          <button type="button" class="checklist-global-result" data-checklist-open-topic="${escapeHtml(topic.id)}" style="--area-accent:${checklistAreaThemes[topic.area]?.color || "#8061d8"}">
+            <span class="checklist-global-result-copy"><strong>${escapeHtml(topic.title)}</strong><small>${escapeHtml(topic.area)} · ${escapeHtml(topic.subject)} · ${escapeHtml(topic.group)}</small></span>
+            <span class="checklist-global-result-arrow" aria-hidden="true">→</span>
+          </button>
+        `).join("");
+        content.innerHTML = `<section class="checklist-global-results" aria-live="polite">
+          <div class="checklist-global-results-heading"><h3>${query ? `Resultados para “${escapeHtml(document.getElementById("checklist-search").value.trim())}”` : "Conteúdos por status"}</h3><span>${matches.length} ${matches.length === 1 ? "assunto encontrado" : "assuntos encontrados"}</span></div>
+          ${matches.length ? `<div class="checklist-global-result-list">${resultList}</div>` : `<p class="checklist-empty">Nenhum conteúdo encontrado. Tente outro termo ou ajuste o filtro.</p>`}
+        </section>`;
+      } else {
+        content.innerHTML = `<div class="checklist-browse-prompt"><span class="checklist-prompt-icon" aria-hidden="true">✦</span><div><strong>Seu próximo passo começa por uma área.</strong><p>Toque em um card para explorar matérias e conteúdos, ou pesquise um assunto em todo o checklist.</p></div></div>`;
+      }
       return;
     }
 
@@ -1312,13 +1329,17 @@
     }
 
     const accent = checklistSubjectColors[subject.subject] || areaTheme.color;
+    const hasOpenSubjectCategory = subject.groups.some((group) =>
+      checklistOpenPanels.has(`group-${slug(subject.subject)}-${slug(group.title)}`)
+    );
     const categories = subject.groups.map((group) => {
       const groupTopics = checklistTopics.filter((topic) => topic.area === area && topic.subject === subject.subject && topic.group === group.title);
       const matchingTopics = groupTopics.filter((topic) => checklistTopicMatches(topic, filter, query));
       if (!matchingTopics.length) return "";
       const progress = checklistProgress(groupTopics);
       const panelId = `group-${slug(subject.subject)}-${slug(group.title)}`;
-      const open = checklistOpenPanels.has(panelId) || Boolean(query);
+      const open = checklistOpenPanels.has(panelId) || Boolean(query) ||
+        (!hasOpenSubjectCategory && group === subject.groups[0]);
       const topicCards = matchingTopics.map((topic) => {
         const status = topicState(topic.id);
         return `<article class="checklist-topic ${status.done ? "is-done" : ""}" style="--subject-accent:${accent}">
@@ -1986,6 +2007,23 @@
 
     document.addEventListener("click", (event) => {
       if (page === "checklist") {
+        const searchResult = event.target.closest("[data-checklist-open-topic]");
+        if (searchResult) {
+          const topic = checklistTopics.find((item) => item.id === searchResult.dataset.checklistOpenTopic);
+          if (!topic) return;
+          checklistNavigation.area = topic.area;
+          checklistNavigation.subject = topic.subject;
+          checklistOpenPanels.add(`group-${slug(topic.subject)}-${slug(topic.group)}`);
+          renderChecklist();
+          document.getElementById("checklist-section").scrollIntoView({ behavior: "smooth", block: "start" });
+          const topicCheckbox = [...document.querySelectorAll("[data-checklist-toggle]")].find((checkbox) =>
+            checkbox.dataset.checklistToggle === topic.id
+          );
+          topicCheckbox?.closest(".checklist-topic")?.scrollIntoView({ behavior: "smooth", block: "center" });
+          topicCheckbox?.focus({ preventScroll: true });
+          return;
+        }
+
         const areaCard = event.target.closest("[data-checklist-area]");
         if (areaCard) {
           checklistNavigation.area = areaCard.dataset.checklistArea;

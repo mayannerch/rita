@@ -25,14 +25,16 @@
         <div class="track large-track"><div class="fill blue" id="checklist-progress-bar"></div></div>
         <div class="checklist-counts"><span><strong id="checklist-completed">0</strong> concluídos</span><span><strong id="checklist-pending">0</strong> pendentes</span><span><strong id="checklist-total">0</strong> conteúdos</span></div>
       </div>
-      <div id="area-progress" class="area-progress-grid"></div>
+      <div class="checklist-area-heading"><span class="chapter-label lilac">Comece por aqui</span><h2 class="feature-title">Escolha uma área do ENEM.</h2><p class="body-large">Acesse uma área para explorar suas matérias e acompanhar cada etapa.</p></div>
+      <div id="area-progress" class="checklist-area-grid"></div>
     </section>
-    <section class="chapter checklist-section">
+    <section class="chapter checklist-section" id="checklist-section">
       <div class="checklist-toolbar">
-        <div><span class="chapter-label lilac">Conteúdos</span><h2 class="feature-title">Seu roteiro de estudos.</h2></div>
+        <div><span class="chapter-label lilac">Seu espaço de estudos</span><h2 class="feature-title" id="checklist-view-title">Explore as áreas para começar.</h2></div>
         <label class="filter-label">Filtrar por status<select id="checklist-filter"><option value="all">Todos</option><option value="pending">Pendentes</option><option value="done">Estudados</option></select></label>
       </div>
-      <label class="search-field">Buscar assunto<input id="checklist-search" type="search" placeholder="Digite o nome de um conteúdo"></label>
+      <label class="search-field">Buscar em todo o checklist<input id="checklist-search" type="search" placeholder="Ex.: porcentagem, genética, Revolução Industrial"></label>
+      <p class="checklist-feedback" id="checklist-feedback" role="status" aria-live="polite" hidden></p>
       <div id="checklist-content" class="checklist-content"></div>
     </section>
   </div></main>
