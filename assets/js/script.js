@@ -17,7 +17,11 @@
     )
   );
   let data;
-  let checklistRendered = false;
+  const checklistNavigation = { area: "", subject: "" };
+  const checklistOpenPanels = new Set();
+  let checklistFeedbackTimer = 0;
+  let pomodoroHeartbeat = 0;
+  let pomodoroNoticeTimer = 0;
   let availabilityDraft = null;
   let routineEditing = false;
   let studyChartRange = "week";
@@ -61,10 +65,90 @@
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   }
 
+  const POMODORO_MODES = {
+    focus: { label: "Foco", study: true },
+    shortBreak: { label: "Pausa curta", study: false },
+    longBreak: { label: "Pausa longa", study: false },
+    free: { label: "Sessão livre", study: true }
+  };
+  const POMODORO_ACCENTS = {
+    lilac: "#8061d8",
+    blue: "#5879df",
+    rose: "#d7659c",
+    teal: "#3d9b8a"
+  };
+
+  function defaultPomodoroState() {
+    const durationMs = 25 * 60 * 1000;
+    return {
+      mode: "focus",
+      status: "idle",
+      durationMs,
+      remainingMs: durationMs,
+      elapsedMs: 0,
+      startedAt: null,
+      endsAt: null,
+      sessionStartedAt: null,
+      subject: "",
+      content: "",
+      contentType: "Apostila / Teoria",
+      settings: {
+        durations: { focus: 25, shortBreak: 5, longBreak: 15 },
+        soundEnabled: false,
+        notificationsEnabled: false,
+        saveInterrupted: false,
+        accent: "lilac"
+      }
+    };
+  }
+
+  function normalizePomodoro(saved) {
+    const defaults = defaultPomodoroState();
+    if (!saved || typeof saved !== "object") return defaults;
+    const settings = saved.settings && typeof saved.settings === "object" ? saved.settings : {};
+    const savedDurations = settings.durations && typeof settings.durations === "object" ? settings.durations : {};
+    const boundedMinutes = (value, fallback) => Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 180
+      ? Number(value) : fallback;
+    const mode = Object.prototype.hasOwnProperty.call(POMODORO_MODES, saved.mode) ? saved.mode : "focus";
+    const status = ["idle", "running", "paused"].includes(saved.status) ? saved.status : "idle";
+    const durations = {
+      focus: boundedMinutes(savedDurations.focus, defaults.settings.durations.focus),
+      shortBreak: boundedMinutes(savedDurations.shortBreak, defaults.settings.durations.shortBreak),
+      longBreak: boundedMinutes(savedDurations.longBreak, defaults.settings.durations.longBreak)
+    };
+    const configuredDuration = mode === "free" ? 0 : durations[mode] * 60 * 1000;
+    const durationMs = mode === "free" ? 0 : Math.max(60 * 1000, Math.min(180 * 60 * 1000, Number(saved.durationMs) || configuredDuration));
+    const startedAt = Number.isFinite(Number(saved.startedAt)) ? Number(saved.startedAt) : null;
+    const endsAt = Number.isFinite(Number(saved.endsAt)) ? Number(saved.endsAt) : null;
+    const sessionStartedAt = Number.isFinite(Number(saved.sessionStartedAt)) ? Number(saved.sessionStartedAt) : null;
+    const normalizedStatus = status === "running" && (!startedAt || (mode !== "free" && !endsAt)) ? "idle" : status;
+    return {
+      mode,
+      status: normalizedStatus,
+      durationMs,
+      remainingMs: mode === "free" ? 0 : Math.max(0, Math.min(durationMs, Number(saved.remainingMs) || durationMs)),
+      elapsedMs: Math.max(0, Number(saved.elapsedMs) || 0),
+      startedAt: normalizedStatus === "running" ? startedAt : null,
+      endsAt: normalizedStatus === "running" ? endsAt : null,
+      sessionStartedAt: normalizedStatus === "idle" ? null : sessionStartedAt,
+      subject: String(saved.subject || "").slice(0, 80),
+      content: String(saved.content || "").slice(0, 160),
+      contentType: String(saved.contentType || defaults.contentType).slice(0, 40),
+      settings: {
+        durations,
+        soundEnabled: Boolean(settings.soundEnabled),
+        notificationsEnabled: Boolean(settings.notificationsEnabled),
+        saveInterrupted: Boolean(settings.saveInterrupted),
+        accent: Object.prototype.hasOwnProperty.call(POMODORO_ACCENTS, settings.accent) ? settings.accent : defaults.settings.accent
+      }
+    };
+  }
+
   function emptyData() {
     return {
       version: 1,
       checklist: {},
+      pomodoro: defaultPomodoroState(),
       weeklyGoal: 0,
       cycle: [],
       reviews: [],
@@ -119,6 +203,7 @@
       if (!parsed.planning.previous || !Array.isArray(parsed.planning.previous.activities) ||
         !Array.isArray(parsed.planning.previous.availability)) delete parsed.planning.previous;
     }
+    parsed.pomodoro = normalizePomodoro(parsed.pomodoro);
     return parsed;
   }
 
@@ -187,11 +272,28 @@
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   }
 
+  function secondsLabel(totalSeconds) {
+    const seconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+    if (!seconds) return "0 min";
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (hours) return minutes ? `${hours}h ${minutes} min` : `${hours}h`;
+    if (minutes) return `${minutes} min`;
+    return `${seconds} s`;
+  }
+
   function minutesLabel(minutes) {
-    const hours = Math.floor(minutes / 60);
-    const remainder = minutes % 60;
-    if (!hours) return `${remainder} min`;
-    return remainder ? `${hours}h ${remainder}min` : `${hours}h`;
+    return secondsLabel(Math.round((Number(minutes) || 0) * 60));
+  }
+
+  function sessionDurationSeconds(session) {
+    return Number.isFinite(Number(session.durationSeconds))
+      ? Math.max(0, Number(session.durationSeconds))
+      : Math.max(0, Number(session.minutes || 0) * 60);
+  }
+
+  function studySeconds(session) {
+    return session.isStudy === false ? 0 : sessionDurationSeconds(session);
   }
 
   function thisWeek(dateString) {
@@ -210,16 +312,410 @@
     return data.checklist[id] || { done: false, studiedAt: "", notes: "" };
   }
 
+  function pomodoroDurationMs(timer, mode) {
+    const selectedMode = mode || timer.mode;
+    return selectedMode === "free" ? 0 : Number(timer.settings.durations[selectedMode]) * 60 * 1000;
+  }
+
+  function pomodoroElapsedMs(timer, now) {
+    const elapsed = timer.elapsedMs + (timer.status === "running" && timer.startedAt
+      ? Math.max(0, now - timer.startedAt) : 0);
+    return timer.mode === "free" ? elapsed : Math.min(timer.durationMs, elapsed);
+  }
+
+  function pomodoroRemainingMs(timer, now) {
+    if (timer.mode === "free") return 0;
+    if (timer.status === "running") return Math.max(0, (timer.endsAt || now) - now);
+    return Math.max(0, timer.remainingMs);
+  }
+
+  function timerClockLabel(milliseconds) {
+    const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainder = seconds % 60;
+    if (hours) return `${hours}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+    return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+  }
+
+  function renderPomodoroOptions() {
+    const timer = data.pomodoro;
+    const subjectSelect = document.getElementById("pomodoro-subject");
+    const contentInput = document.getElementById("pomodoro-content");
+    if (!subjectSelect || !contentInput) return;
+
+    const checklistSubjects = [...new Set(syllabus.map((item) => item.subject))];
+    const plannedSubjects = [...new Set(data.planning.activities.map((activity) => String(activity.subject || "").trim()).filter(Boolean))]
+      .filter((subject) => !checklistSubjects.includes(subject));
+    let subjectOptions = `<option value="">Sem matéria</option><optgroup label="Checklist ENEM">${checklistSubjects.map((subject) => `<option value="${escapeHtml(subject)}">${escapeHtml(subject)}</option>`).join("")}</optgroup>`;
+    if (plannedSubjects.length) {
+      subjectOptions += `<optgroup label="Planejamento semanal">${plannedSubjects.map((subject) => `<option value="${escapeHtml(subject)}">${escapeHtml(subject)}</option>`).join("")}</optgroup>`;
+    }
+    if (timer.subject && !checklistSubjects.includes(timer.subject) && !plannedSubjects.includes(timer.subject)) {
+      subjectOptions += `<option value="${escapeHtml(timer.subject)}">${escapeHtml(timer.subject)} · sessão atual</option>`;
+    }
+    subjectSelect.innerHTML = subjectOptions;
+    subjectSelect.value = timer.subject;
+    document.getElementById("pomodoro-content-type").value = timer.contentType || "Apostila / Teoria";
+    contentInput.value = timer.content;
+    renderPomodoroTopicOptions();
+  }
+
+  function renderPomodoroTopicOptions() {
+    const subject = document.getElementById("pomodoro-subject")?.value;
+    const datalist = document.getElementById("pomodoro-content-options");
+    if (!datalist) return;
+    const syllabusSubject = syllabus.find((item) => item.subject === subject);
+    const topics = syllabusSubject ? syllabusSubject.groups.flatMap((group) => group.topics) : [];
+    const plannedContents = data.planning.activities
+      .filter((activity) => activity.subject === subject)
+      .map((activity) => String(activity.content || "").trim())
+      .filter(Boolean);
+    datalist.innerHTML = [...new Set([...topics, ...plannedContents])]
+      .map((content) => `<option value="${escapeHtml(content)}"></option>`).join("");
+  }
+
+  function renderPomodoro() {
+    const panel = document.getElementById("pomodoro-card");
+    if (!panel || !data.pomodoro) return;
+    const timer = data.pomodoro;
+    const now = Date.now();
+    const mode = POMODORO_MODES[timer.mode] || POMODORO_MODES.focus;
+    const elapsed = pomodoroElapsedMs(timer, now);
+    const remaining = pomodoroRemainingMs(timer, now);
+    const progress = timer.mode === "free" || !timer.durationMs ? 0 : Math.min(1, elapsed / timer.durationMs);
+    const accent = POMODORO_ACCENTS[timer.settings.accent] || POMODORO_ACCENTS.lilac;
+    panel.style.setProperty("--pomodoro-accent", accent);
+    panel.classList.toggle("is-running", timer.status === "running");
+    panel.classList.toggle("is-paused", timer.status === "paused");
+    panel.classList.toggle("is-free", timer.mode === "free");
+    document.getElementById("pomodoro-ring").style.setProperty("--pomodoro-progress", `${progress * 100}%`);
+    document.getElementById("pomodoro-clock").textContent = timerClockLabel(timer.mode === "free" ? elapsed : remaining);
+    document.getElementById("pomodoro-clock").setAttribute("aria-label", `${mode.label}, ${timerClockLabel(timer.mode === "free" ? elapsed : remaining)}${timer.mode === "free" ? " decorridos" : " restantes"}`);
+    document.getElementById("pomodoro-mode-caption").textContent = timer.mode === "free"
+      ? "Cronômetro crescente"
+      : `${mode.label} · ${Math.round((timer.status === "idle" ? pomodoroDurationMs(timer) : timer.durationMs) / 60000)} min`;
+    document.getElementById("pomodoro-state-label").textContent = timer.status === "running"
+      ? (mode.study ? "Sessão em andamento" : "Pausa em andamento")
+      : timer.status === "paused" ? "Sessão pausada" : "Pronto para começar";
+    document.getElementById("pomodoro-subject-summary").textContent = timer.subject || "Sem matéria";
+    document.getElementById("pomodoro-content-summary").textContent = timer.content
+      ? `${timer.content} · ${timer.contentType}` : "Escolha um assunto ou comece livremente.";
+
+    const startButton = document.getElementById("pomodoro-start");
+    const startText = timer.status === "running" ? "Pausar" : timer.status === "paused" ? "Continuar" : "Iniciar";
+    const startIcon = timer.status === "running"
+      ? `<path d="M7 5h4v14H7zm6 0h4v14h-4z" fill="currentColor"/>`
+      : `<path d="m9 6 10 6-10 6V6Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/>`;
+    startButton.querySelector("svg").innerHTML = startIcon;
+    startButton.querySelector("span").textContent = startText;
+    startButton.setAttribute("aria-label", `${startText} temporizador`);
+    document.getElementById("pomodoro-finish").hidden = timer.status === "idle";
+
+    document.querySelectorAll("[data-pomodoro-mode]").forEach((button) => {
+      const selectedMode = button.dataset.pomodoroMode;
+      const selected = timer.mode === selectedMode;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      const duration = selectedMode === "free" ? "Sem limite" : `${timer.settings.durations[selectedMode]} min`;
+      button.querySelector("small").textContent = duration;
+    });
+    document.querySelectorAll("[data-pomodoro-accent]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.pomodoroAccent === timer.settings.accent));
+    });
+  }
+
+  function studyStreak() {
+    const dates = new Set(data.sessions.filter((session) => studySeconds(session) > 0).map((session) => session.date));
+    let cursor = today();
+    if (!dates.has(cursor)) cursor = shiftDate(cursor, -1);
+    let count = 0;
+    while (dates.has(cursor)) {
+      count += 1;
+      cursor = shiftDate(cursor, -1);
+    }
+    return count;
+  }
+
+  function renderPomodoroStats() {
+    const todayKey = today();
+    const todaySeconds = data.sessions.filter((session) => session.date === todayKey)
+      .reduce((sum, session) => sum + studySeconds(session), 0);
+    const weekSeconds = data.sessions.filter((session) => thisWeek(session.date))
+      .reduce((sum, session) => sum + studySeconds(session), 0);
+    const completedSessions = data.sessions.filter((session) =>
+      studySeconds(session) > 0 && session.status !== "interrupted"
+    ).length;
+    document.getElementById("pomodoro-today-time").textContent = secondsLabel(todaySeconds);
+    document.getElementById("pomodoro-week-time").textContent = secondsLabel(weekSeconds);
+    document.getElementById("pomodoro-sessions-count").textContent = completedSessions;
+    document.getElementById("pomodoro-streak").textContent = studyStreak();
+
+    const days = Array.from({ length: 7 }, (_, index) => shiftDate(todayKey, index - 6));
+    const entries = days.map((date) => ({
+      date,
+      seconds: data.sessions.filter((session) => session.date === date)
+        .reduce((sum, session) => sum + studySeconds(session), 0)
+    }));
+    const maximum = Math.max(0, ...entries.map((entry) => entry.seconds));
+    document.getElementById("pomodoro-week-chart").innerHTML = entries.map((entry) => {
+      const label = dateFromKey(entry.date).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+      const height = maximum ? Math.max(4, entry.seconds / maximum * 100) : 0;
+      return `<div class="pomodoro-week-column" title="${formatDate(entry.date)} · ${secondsLabel(entry.seconds)}">
+        <strong>${entry.seconds ? secondsLabel(entry.seconds) : "—"}</strong><span class="pomodoro-week-bar"><i style="height:${height}%"></i></span>
+        <small>${escapeHtml(label)}</small>
+      </div>`;
+    }).join("");
+  }
+
+  function showPomodoroFeedback(message, completed) {
+    const feedback = document.getElementById("pomodoro-feedback");
+    const panel = document.getElementById("pomodoro-card");
+    if (feedback) {
+      window.clearTimeout(pomodoroNoticeTimer);
+      feedback.textContent = message;
+      feedback.hidden = false;
+      pomodoroNoticeTimer = window.setTimeout(() => {
+        feedback.hidden = true;
+        feedback.textContent = "";
+      }, 5200);
+    } else {
+      showStorageStatus(message, false);
+    }
+    if (completed && panel) {
+      panel.classList.remove("pomodoro-complete");
+      void panel.offsetWidth;
+      panel.classList.add("pomodoro-complete");
+      window.setTimeout(() => panel.classList.remove("pomodoro-complete"), 1200);
+    }
+  }
+
+  function playPomodoroSound() {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      showStorageStatus("Este navegador não oferece suporte ao aviso sonoro do temporizador.", true);
+      return;
+    }
+    const context = new AudioContextConstructor();
+    context.resume().then(() => {
+      const oscillator = context.createOscillator();
+      const volume = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(660, context.currentTime);
+      oscillator.frequency.setValueAtTime(880, context.currentTime + 0.16);
+      volume.gain.setValueAtTime(0.0001, context.currentTime);
+      volume.gain.exponentialRampToValueAtTime(0.13, context.currentTime + 0.025);
+      volume.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.55);
+      oscillator.connect(volume);
+      volume.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.56);
+      oscillator.addEventListener("ended", () => context.close());
+    }).catch((error) => {
+      showStorageStatus(`Não foi possível reproduzir o aviso sonoro: ${error.message}`, true);
+      context.close();
+    });
+  }
+
+  function sendPomodoroNotification(timer, seconds) {
+    if (!timer.settings.notificationsEnabled) return;
+    if (!("Notification" in window)) {
+      showStorageStatus("Este navegador não oferece suporte a notificações. O aviso visual continua ativo.", true);
+      return;
+    }
+    if (window.Notification.permission !== "granted") {
+      showStorageStatus("A permissão para notificações não está disponível. O aviso visual continua ativo.", true);
+      return;
+    }
+    try {
+      new window.Notification(timer.mode === "shortBreak" || timer.mode === "longBreak" ? "Pausa concluída" : "Sessão concluída", {
+        body: `${timer.mode === "shortBreak" || timer.mode === "longBreak" ? "Seu descanso terminou." : `${secondsLabel(seconds)} de estudo registrados.`} Volte ao painel quando quiser.`,
+        tag: "mayanne-linda-pomodoro"
+      });
+    } catch (error) {
+      showStorageStatus(`Não foi possível exibir a notificação: ${error.message}`, true);
+    }
+  }
+
+  function freshPomodoroState(timer, mode) {
+    const durationMs = pomodoroDurationMs(timer, mode);
+    return {
+      ...timer,
+      mode,
+      status: "idle",
+      durationMs,
+      remainingMs: durationMs,
+      elapsedMs: 0,
+      startedAt: null,
+      endsAt: null,
+      sessionStartedAt: null
+    };
+  }
+
+  function addPomodoroRecord(target, timer, seconds, status) {
+    const isStudy = POMODORO_MODES[timer.mode].study;
+    const startDate = timer.sessionStartedAt || timer.startedAt || Date.now();
+    target.sessions.push({
+      id: makeId(),
+      subject: isStudy ? (timer.subject || "Sem matéria") : "Pausa",
+      type: "Pomodoro",
+      date: dateKey(new Date(startDate)),
+      minutes: Math.round(seconds / 60),
+      durationSeconds: seconds,
+      questions: 0,
+      correct: 0,
+      notes: "",
+      source: "pomodoro",
+      mode: timer.mode,
+      modeLabel: POMODORO_MODES[timer.mode].label,
+      content: isStudy ? timer.content : "",
+      contentType: isStudy ? timer.contentType : "",
+      status,
+      isStudy
+    });
+  }
+
+  function finishPomodoro(completed, options) {
+    const timer = data.pomodoro;
+    if (timer.status === "idle") return false;
+    const settings = options || {};
+    const elapsedMs = pomodoroElapsedMs(timer, Date.now());
+    const elapsedSeconds = Math.floor(elapsedMs / 1000);
+    const reachedDuration = timer.mode !== "free" && elapsedMs >= timer.durationMs;
+    const didComplete = completed || reachedDuration;
+    const shouldSave = elapsedSeconds > 0 && (didComplete || timer.settings.saveInterrupted);
+    const saved = update((next) => {
+      if (shouldSave) addPomodoroRecord(next, timer, elapsedSeconds, didComplete ? "completed" : "interrupted");
+      next.pomodoro = freshPomodoroState(next.pomodoro, settings.nextMode || timer.mode);
+    });
+    if (!saved) return false;
+    startPomodoroHeartbeat();
+
+    if (settings.silent) return true;
+    if (didComplete && elapsedSeconds > 0) {
+      const isStudy = POMODORO_MODES[timer.mode].study;
+      showPomodoroFeedback(isStudy
+        ? `Sessão concluída. ${secondsLabel(elapsedSeconds)} de estudo já entrou no seu histórico.`
+        : "Pausa concluída. Respire fundo e volte ao foco quando estiver pronta.", true);
+      if (timer.settings.soundEnabled) playPomodoroSound();
+      sendPomodoroNotification(timer, elapsedSeconds);
+    } else if (shouldSave) {
+      showPomodoroFeedback(`Sessão interrompida. ${secondsLabel(elapsedSeconds)} foram salvos como tempo parcial.`, false);
+    } else if (settings.reset) {
+      showPomodoroFeedback("Temporizador reiniciado. O tempo parcial não foi salvo conforme suas configurações.", false);
+    } else if (elapsedSeconds > 0) {
+      showPomodoroFeedback("Sessão encerrada sem ser contabilizada. Ative o histórico parcial nas configurações para salvar interrupções.", false);
+    } else {
+      showPomodoroFeedback("Sessão encerrada antes de registrar tempo de estudo.", false);
+    }
+    return true;
+  }
+
+  function startPomodoroHeartbeat() {
+    window.clearInterval(pomodoroHeartbeat);
+    if (!data.pomodoro || data.pomodoro.status !== "running") return;
+    const delay = page === "dashboard" ? 250 : 1000;
+    pomodoroHeartbeat = window.setInterval(() => {
+      const timer = data.pomodoro;
+      if (timer.status !== "running") {
+        window.clearInterval(pomodoroHeartbeat);
+        return;
+      }
+      if (timer.mode !== "free" && pomodoroRemainingMs(timer, Date.now()) <= 0) {
+        finishPomodoro(true);
+      } else if (page === "dashboard") {
+        renderPomodoro();
+      }
+    }, delay);
+  }
+
+  function startOrPausePomodoro() {
+    const timer = data.pomodoro;
+    const now = Date.now();
+    if (timer.status === "running") {
+      const remainingMs = pomodoroRemainingMs(timer, now);
+      if (timer.mode !== "free" && remainingMs <= 0) {
+        finishPomodoro(true);
+        return;
+      }
+      const elapsedMs = pomodoroElapsedMs(timer, now);
+      const saved = update((next) => {
+        next.pomodoro.status = "paused";
+        next.pomodoro.elapsedMs = elapsedMs;
+        next.pomodoro.remainingMs = remainingMs;
+        next.pomodoro.startedAt = null;
+        next.pomodoro.endsAt = null;
+      });
+      if (saved) startPomodoroHeartbeat();
+      return;
+    }
+
+    const remainingMs = timer.status === "paused" ? timer.remainingMs : pomodoroDurationMs(timer);
+    if (timer.mode !== "free" && remainingMs <= 0) {
+      finishPomodoro(true);
+      return;
+    }
+    const saved = update((next) => {
+      const current = next.pomodoro;
+      const startingFresh = current.status === "idle";
+      current.status = "running";
+      if (startingFresh) current.durationMs = pomodoroDurationMs(current);
+      current.remainingMs = current.mode === "free" ? 0 : remainingMs;
+      current.startedAt = now;
+      current.endsAt = current.mode === "free" ? null : now + remainingMs;
+      if (!current.sessionStartedAt) current.sessionStartedAt = now;
+    });
+    if (saved) startPomodoroHeartbeat();
+  }
+
+  function resetPomodoro() {
+    const timer = data.pomodoro;
+    const elapsedMs = pomodoroElapsedMs(timer, Date.now());
+    if (timer.status !== "idle" && elapsedMs > 0 &&
+      !window.confirm("Reiniciar o temporizador? O tempo parcial só será guardado se essa opção estiver ativada.")) return;
+    if (timer.status !== "idle") {
+      finishPomodoro(false, { reset: true });
+      return;
+    }
+    update((next) => { next.pomodoro = freshPomodoroState(next.pomodoro, next.pomodoro.mode); });
+    startPomodoroHeartbeat();
+  }
+
+  function changePomodoroMode(mode) {
+    if (!Object.prototype.hasOwnProperty.call(POMODORO_MODES, mode) || data.pomodoro.mode === mode) return;
+    const timer = data.pomodoro;
+    if (timer.status !== "idle") {
+      if (!window.confirm("Trocar de modalidade e encerrar esta sessão? O tempo parcial seguirá suas configurações de histórico.")) return;
+      if (timer.mode !== "free" && pomodoroRemainingMs(timer, Date.now()) <= 0) {
+        finishPomodoro(true, { nextMode: mode, silent: true });
+      } else {
+        finishPomodoro(false, { nextMode: mode, silent: true });
+      }
+      return;
+    }
+    update((next) => { next.pomodoro = freshPomodoroState(next.pomodoro, mode); });
+  }
+
+  function reconcilePomodoro() {
+    const timer = data.pomodoro;
+    if (timer.status === "running" && timer.mode !== "free" && pomodoroRemainingMs(timer, Date.now()) <= 0) {
+      finishPomodoro(true);
+    } else {
+      renderPomodoro();
+      startPomodoroHeartbeat();
+    }
+  }
+
   function renderDashboard() {
     const completed = checklistTopics.filter((topic) => topicState(topic.id).done).length;
     const total = checklistTopics.length;
     const progress = percent(completed, total);
-    const totalMinutes = data.sessions.reduce((sum, session) => sum + Number(session.minutes || 0), 0);
+    const totalSeconds = data.sessions.reduce((sum, session) => sum + studySeconds(session), 0);
     document.getElementById("dashboard-completed").textContent = completed;
     document.getElementById("dashboard-total").textContent = `de ${total} conteúdos`;
     document.getElementById("dashboard-progress").textContent = `${progress}%`;
     document.getElementById("dashboard-progress-bar").style.width = `${progress}%`;
-    document.getElementById("dashboard-time").textContent = minutesLabel(totalMinutes);
+    document.getElementById("dashboard-time").textContent = secondsLabel(totalSeconds);
 
     const upcoming = [...data.reviews].filter((review) => !review.done).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 4);
     const reviewsList = document.getElementById("dashboard-reviews");
@@ -230,8 +726,11 @@
     const recent = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
     const activitiesList = document.getElementById("dashboard-activities");
     activitiesList.innerHTML = recent.length ? recent.map((session) => `
-      <article class="compact-row"><div><strong>${escapeHtml(session.subject)}</strong><span>${escapeHtml(session.type)} · ${minutesLabel(Number(session.minutes))}</span></div><time>${formatDate(session.date)}</time></article>
+      <article class="compact-row"><div><strong>${escapeHtml(session.subject)}</strong><span>${escapeHtml(session.source === "pomodoro" ? `Pomodoro · ${session.modeLabel || session.type}` : session.type)} · ${secondsLabel(sessionDurationSeconds(session))}</span></div><time>${formatDate(session.date)}</time></article>
     `).join("") : `<p class="empty-note compact-empty">Ainda sem atividades. <a href="desempenho.html">Registre seu primeiro estudo.</a></p>`;
+    renderPomodoroOptions();
+    renderPomodoro();
+    renderPomodoroStats();
   }
 
   const subjectColors = {
@@ -436,10 +935,10 @@
 
     const goalInput = document.querySelector("#weekly-goal-form [name='weeklyGoal']");
     if (goalInput) goalInput.value = data.weeklyGoal || "";
-    const totalMinutes = data.sessions.filter((session) => thisWeek(session.date)).reduce((sum, session) => sum + Number(session.minutes || 0), 0);
+    const totalSeconds = data.sessions.filter((session) => thisWeek(session.date)).reduce((sum, session) => sum + studySeconds(session), 0);
     const goalMinutes = Number(data.weeklyGoal || 0) * 60;
-    document.getElementById("weekly-progress-label").textContent = `${minutesLabel(totalMinutes)} / ${data.weeklyGoal || 0}h`;
-    document.getElementById("weekly-progress-bar").style.width = `${Math.min(percent(totalMinutes, goalMinutes), 100)}%`;
+    document.getElementById("weekly-progress-label").textContent = `${secondsLabel(totalSeconds)} / ${data.weeklyGoal || 0}h`;
+    document.getElementById("weekly-progress-bar").style.width = `${Math.min(percent(totalSeconds / 60, goalMinutes), 100)}%`;
 
     const list = document.getElementById("cycle-list");
     if (list) {
@@ -560,8 +1059,10 @@
     const minutesBySubject = new Map();
     data.sessions.forEach((session) => {
       if (range !== "all" && (session.date < period.start || session.date >= period.end)) return;
+      const minutes = studySeconds(session) / 60;
+      if (!minutes) return;
       const subject = String(session.subject || "Sem matéria");
-      minutesBySubject.set(subject, (minutesBySubject.get(subject) || 0) + Number(session.minutes || 0));
+      minutesBySubject.set(subject, (minutesBySubject.get(subject) || 0) + minutes);
     });
     studyChartEntries = [...minutesBySubject.entries()]
       .map(([subject, minutes]) => ({ subject, minutes, color: subjectColor(subject) }))
@@ -611,10 +1112,10 @@
   function renderPerformance() {
     const totalQuestions = data.sessions.reduce((sum, session) => sum + Number(session.questions || 0), 0);
     const totalCorrect = data.sessions.reduce((sum, session) => sum + Number(session.correct || 0), 0);
-    const totalMinutes = data.sessions.reduce((sum, session) => sum + Number(session.minutes || 0), 0);
+    const totalSeconds = data.sessions.reduce((sum, session) => sum + studySeconds(session), 0);
     document.getElementById("accuracy-average").textContent = `${percent(totalCorrect, totalQuestions)}%`;
     document.getElementById("questions-total").textContent = totalQuestions;
-    document.getElementById("performance-time").textContent = minutesLabel(totalMinutes);
+    document.getElementById("performance-time").textContent = secondsLabel(totalSeconds);
     renderStudyChart();
 
     const filter = document.getElementById("session-filter").value;
@@ -623,15 +1124,16 @@
     document.getElementById("sessions-empty").hidden = sessions.length > 0;
     document.getElementById("session-history").innerHTML = sessions.map((session) => `
       <tr>
-        <td>${formatDate(session.date)}</td><td><strong>${escapeHtml(session.subject)}</strong>${session.notes ? `<small class="table-note">${escapeHtml(session.notes)}</small>` : ""}</td>
-        <td>${escapeHtml(session.type)}</td><td>${minutesLabel(Number(session.minutes))}</td><td>${Number(session.questions || 0)}</td><td>${Number(session.correct || 0)}</td>
+        <td>${formatDate(session.date)}</td><td><strong>${escapeHtml(session.subject)}</strong>${session.content ? `<small class="table-note">${escapeHtml(session.content)} · ${escapeHtml(session.contentType || "Conteúdo")}</small>` : ""}${session.status === "interrupted" ? `<small class="table-note">Sessão interrompida · tempo parcial</small>` : ""}${session.notes ? `<small class="table-note">${escapeHtml(session.notes)}</small>` : ""}</td>
+        <td>${escapeHtml(session.source === "pomodoro" ? `${session.modeLabel || "Pomodoro"}${session.contentType ? ` · ${session.contentType}` : ""}` : session.type)}</td><td>${secondsLabel(sessionDurationSeconds(session))}</td><td>${Number(session.questions || 0)}</td><td>${Number(session.correct || 0)}</td>
         <td>${session.questions ? `${percent(Number(session.correct), Number(session.questions))}%` : "—"}</td>
         <td class="table-actions"><button type="button" class="text-button" data-action="edit-session" data-id="${escapeHtml(session.id)}">Editar</button><button type="button" class="text-button danger" data-action="delete-session" data-id="${escapeHtml(session.id)}">Excluir</button></td>
       </tr>
     `).join("");
 
     const minutesByType = data.sessions.reduce((totals, session) => {
-      totals[session.type] = (totals[session.type] || 0) + Number(session.minutes || 0);
+      if (!studySeconds(session)) return totals;
+      totals[session.type] = (totals[session.type] || 0) + studySeconds(session) / 60;
       return totals;
     }, {});
     const types = Object.entries(minutesByType);
@@ -660,76 +1162,186 @@
     `).join("");
   }
 
+  const checklistAreaThemes = {
+    "Matemática e suas Tecnologias": { color: "#4d86d8", art: "math" },
+    "Ciências da Natureza e suas Tecnologias": { color: "#3d9b78", art: "nature" },
+    "Ciências Humanas e suas Tecnologias": { color: "#b9875a", art: "humanities" },
+    "Linguagens, Códigos e suas Tecnologias": { color: "#df6670", art: "languages" },
+    "Redação": { color: "#d96fa8", art: "essay" }
+  };
+  const checklistSubjectColors = {
+    "Matemática": "#4d86d8", "Biologia": "#54b875", "Química": "#f39a3f", "Física": "#df6670",
+    "História": "#d4ad3f", "Sociologia": "#9a72d6", "Filosofia": "#b9875a", "Geografia": "#54b875",
+    "Linguagens": "#df6670", "Redação": "#d96fa8"
+  };
+
+  function checklistArt(area) {
+    const theme = checklistAreaThemes[area] || { color: "#4d86d8", art: "languages" };
+    if (theme.art === "math") {
+      return `<svg viewBox="0 0 180 108" fill="none" aria-hidden="true"><rect x="22" y="13" width="136" height="82" rx="18" fill="#dce8ff"/><circle cx="49" cy="36" r="13" fill="#fff"/><path d="M43 36h12m-6-6v12" stroke="#4d86d8" stroke-width="2.5" stroke-linecap="round"/><rect x="76" y="25" width="62" height="22" rx="7" fill="#fff"/><path d="M86 36h21m9 0h12" stroke="#a8bdea" stroke-width="3" stroke-linecap="round"/><rect x="38" y="59" width="29" height="23" rx="6" fill="#fff"/><path d="m47 70 5 5 9-11" stroke="#54b875" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="77" y="58" width="25" height="25" rx="7" fill="#8265d8"/><path d="M84 70h11m-5.5-5.5v11" stroke="#fff" stroke-width="2" stroke-linecap="round"/><rect x="111" y="58" width="26" height="25" rx="7" fill="#f3b84b"/><path d="M118 70h12" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><path d="m29 19 3-7 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#df9ac1"/><circle cx="153" cy="78" r="7" fill="#efb2a1"/></svg>`;
+    }
+    if (theme.art === "nature") {
+      return `<svg viewBox="0 0 160 108" fill="none" aria-hidden="true"><path d="M80 54 48 31m32 23 32-23M80 54 48 77m32-23 32 23" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="80" cy="54" r="13" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2.5"/><circle cx="44" cy="28" r="9" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2.5"/><circle cx="116" cy="28" r="9" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2.5"/><circle cx="44" cy="80" r="9" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2.5"/><circle cx="116" cy="80" r="9" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2.5"/><path d="M32 54h-8m112 0h-8M80 14v-7m0 94v-7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+    }
+    if (theme.art === "humanities") {
+      return `<svg viewBox="0 0 180 108" fill="none" aria-hidden="true"><path d="M24 28c21-6 39-3 53 8v55c-14-11-32-14-53-8V28Zm132 0c-21-6-39-3-53 8v55c14-11 32-14 53-8V28Z" fill="#fff" stroke="#b9875a" stroke-width="2.5" stroke-linejoin="round"/><path d="M36 42c12-2 23 0 32 5m-32 8c12-2 23 0 32 5m44-18c9-5 20-7 32-5m-32 18c9-5 20-7 32-5" stroke="#d4ad3f" stroke-width="2.5" stroke-linecap="round"/><circle cx="89" cy="37" r="17" fill="#d9e8f4" stroke="#6b9eb6" stroke-width="2.5"/><path d="M72 37h34M89 20c-5 5-7 11-7 17s2 12 7 17m0-34c5 5 7 11 7 17s-2 12-7 17" stroke="#6b9eb6" stroke-width="1.8"/><path d="M69 89h43" stroke="#b9875a" stroke-width="3" stroke-linecap="round"/><circle cx="145" cy="17" r="5" fill="#d96fa8"/><path d="m34 15 3-7 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#df6670"/></svg>`;
+    }
+    if (theme.art === "essay") {
+      return `<svg viewBox="0 0 180 108" fill="none" aria-hidden="true"><rect x="30" y="14" width="101" height="82" rx="13" fill="#fff" stroke="#e4bdd5" stroke-width="2.5"/><path d="M48 33h58M48 46h58M48 59h42M48 72h49" stroke="#e8dce6" stroke-width="3" stroke-linecap="round"/><path d="m117 75 29-40c3-4 9-5 13-2s5 9 2 13l-29 40-20 9 5-20Z" fill="#d96fa8"/><path d="m117 75 15 11m14-51 15 11" stroke="#9e557c" stroke-width="2.5" stroke-linecap="round"/><path d="m38 24 2-5 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#f3b84b"/><circle cx="41" cy="87" r="4" fill="#9a72d6"/><path d="M140 86c7 0 12 5 12 11" stroke="#d96fa8" stroke-width="2" stroke-linecap="round"/></svg>`;
+    }
+    return `<svg viewBox="0 0 160 108" fill="none" aria-hidden="true"><path d="M80 39c-12-10-28-13-48-10v48c20-3 36 0 48 10m0-48c12-10 28-13 48-10v48c-20-3-36 0-48 10m0-48v48" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M45 42c8 0 15 1 21 4m49-4c-8 0-15 1-21 4M45 53c8 0 15 1 21 4m49-4c-8 0-15 1-21 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m67 28 5-7 5 7m6-7v7m6-7v7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+
+  function checklistTopicMatches(topic, filter, query) {
+    const done = topicState(topic.id).done;
+    const matchesStatus = filter === "all" || (filter === "done" ? done : !done);
+    const searchable = `${topic.title} ${topic.group} ${topic.subject}`.toLocaleLowerCase("pt-BR");
+    return matchesStatus && (!query || searchable.includes(query));
+  }
+
+  function checklistProgress(topics) {
+    const completed = topics.filter((topic) => topicState(topic.id).done).length;
+    return { completed, pending: topics.length - completed, total: topics.length, percent: percent(completed, topics.length) };
+  }
+
+  function checklistProgressMarkup(progress, accent) {
+    return `<span class="checklist-progress-meter" role="progressbar" aria-label="Progresso: ${progress.percent}%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress.percent}" style="--subject-accent:${accent}"><span style="width:${progress.percent}%"></span></span>`;
+  }
+
+  function showChecklistFeedback(message) {
+    const feedback = document.getElementById("checklist-feedback");
+    if (!feedback) return;
+    window.clearTimeout(checklistFeedbackTimer);
+    feedback.textContent = message;
+    feedback.hidden = false;
+    checklistFeedbackTimer = window.setTimeout(() => {
+      feedback.hidden = true;
+      feedback.textContent = "";
+    }, 2800);
+  }
+
   function renderChecklist() {
     const content = document.getElementById("checklist-content");
-    const expandedPanels = new Set([...content.querySelectorAll("details[open]")].map((panel) => panel.dataset.panelId));
-    const panelIsOpen = (id, defaultOpen) => checklistRendered ? expandedPanels.has(id) : defaultOpen;
-    const doneCount = checklistTopics.filter((topic) => topicState(topic.id).done).length;
-    const total = checklistTopics.length;
-    const completedPercent = percent(doneCount, total);
-    document.getElementById("checklist-percent").textContent = `${completedPercent}%`;
-    document.getElementById("checklist-progress-bar").style.width = `${completedPercent}%`;
-    document.getElementById("checklist-completed").textContent = doneCount;
-    document.getElementById("checklist-pending").textContent = total - doneCount;
-    document.getElementById("checklist-total").textContent = total;
+    [...content.querySelectorAll("details[data-panel-id]")].forEach((panel) => {
+      if (panel.open) checklistOpenPanels.add(panel.dataset.panelId);
+      else checklistOpenPanels.delete(panel.dataset.panelId);
+    });
+
+    const allProgress = checklistProgress(checklistTopics);
+    document.getElementById("checklist-percent").textContent = `${allProgress.percent}%`;
+    document.getElementById("checklist-progress-bar").style.width = `${allProgress.percent}%`;
+    document.getElementById("checklist-completed").textContent = allProgress.completed;
+    document.getElementById("checklist-pending").textContent = allProgress.pending;
+    document.getElementById("checklist-total").textContent = allProgress.total;
 
     const areas = [...new Set(syllabus.map((item) => item.area))];
-    document.getElementById("area-progress").innerHTML = areas.map((area) => {
+    const areaProgress = document.getElementById("area-progress");
+    areaProgress.hidden = Boolean(checklistNavigation.area);
+    document.querySelector(".checklist-area-heading").hidden = Boolean(checklistNavigation.area);
+    areaProgress.innerHTML = areas.map((area, index) => {
       const topics = checklistTopics.filter((topic) => topic.area === area);
-      const completed = topics.filter((topic) => topicState(topic.id).done).length;
-      const areaPercent = percent(completed, topics.length);
-      return `<article class="area-progress-card"><div class="progress-meta"><span>${escapeHtml(area)}</span><strong>${areaPercent}%</strong></div><div class="track"><div class="fill blue" style="width:${areaPercent}%"></div></div><small>${completed} de ${topics.length} conteúdos</small></article>`;
+      const progress = checklistProgress(topics);
+      const theme = checklistAreaThemes[area] || { color: "#4d86d8" };
+      return `<button type="button" class="checklist-area-card" data-checklist-area="${escapeHtml(area)}" style="--area-accent:${theme.color}" aria-label="Abrir ${escapeHtml(area)}. ${progress.completed} de ${progress.total} conteúdos concluídos, ${progress.percent}%">
+        <span class="checklist-area-art">${checklistArt(area)}</span>
+        <span class="checklist-area-card-body">
+          <span class="checklist-area-card-heading"><span><span class="checklist-card-kicker">ÁREA 0${index + 1}</span><strong>${escapeHtml(area)}</strong></span><span class="checklist-card-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M4 10h11m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>
+          <span class="checklist-area-progress-meta"><span>${progress.completed} de ${progress.total} conteúdos</span><strong>${progress.percent}%</strong></span>
+          ${checklistProgressMarkup(progress, theme.color)}
+          <span class="checklist-card-link">Explorar matérias <span aria-hidden="true">→</span></span>
+        </span>
+      </button>`;
     }).join("");
 
     const filter = document.getElementById("checklist-filter").value;
     const query = document.getElementById("checklist-search").value.trim().toLocaleLowerCase("pt-BR");
-    content.innerHTML = areas.map((area) => {
-      const areaPanelId = `area-${slug(area)}`;
+    const viewTitle = document.getElementById("checklist-view-title");
+    const area = checklistNavigation.area;
+    const subjectName = checklistNavigation.subject;
+    viewTitle.textContent = subjectName ? `Conteúdos · ${subjectName}` : area ? `Matérias · ${area}` : "Explore as áreas para começar.";
+
+    if (!area) {
+      content.innerHTML = `<div class="checklist-browse-prompt"><span class="checklist-prompt-icon" aria-hidden="true">✦</span><div><strong>Seu próximo passo começa por uma área.</strong><p>Escolha um dos cards acima para ver as matérias e organizar seus estudos.</p></div></div>`;
+      return;
+    }
+
+    const areaTopics = checklistTopics.filter((topic) => topic.area === area);
+    const areaStats = checklistProgress(areaTopics);
+    const areaTheme = checklistAreaThemes[area] || { color: "#4d86d8" };
+    const subject = syllabus.find((item) => item.area === area && item.subject === subjectName);
+    const viewedTopics = subject
+      ? checklistTopics.filter((topic) => topic.area === area && topic.subject === subject.subject)
+      : areaTopics;
+    const viewStats = checklistProgress(viewedTopics);
+    const backTarget = subject ? "subjects" : "areas";
+    const backLabel = subject ? "Voltar às matérias" : "Voltar às áreas";
+    const breadcrumb = `<nav class="checklist-breadcrumb" aria-label="Você está em">
+      <button type="button" data-checklist-to="areas">Áreas</button><span aria-hidden="true">/</span>
+      <button type="button" data-checklist-to="subjects">${escapeHtml(area)}</button>
+      ${subject ? `<span aria-hidden="true">/</span><span aria-current="page">${escapeHtml(subject.subject)}</span>` : ""}
+    </nav>`;
+    const detailHero = `<div class="checklist-detail-hero" style="--area-accent:${areaTheme.color}">
+      <div class="checklist-detail-copy"><button type="button" class="checklist-back-button" data-checklist-to="${backTarget}"><span aria-hidden="true">←</span>${backLabel}</button>
+        <span class="checklist-card-kicker">${subject ? escapeHtml(area) : "ÁREA DO CONHECIMENTO"}</span>
+        <h3>${escapeHtml(subject ? subject.subject : area)}</h3>
+        <p>${subject ? `${viewStats.total} assuntos organizados para você estudar no seu ritmo.` : "Escolha uma matéria para explorar categorias e assuntos."}</p>
+      </div>
+      <div class="checklist-detail-progress"><div class="checklist-detail-percent"><strong>${viewStats.percent}%</strong><span>concluído</span></div>
+        ${checklistProgressMarkup(viewStats, subject ? (checklistSubjectColors[subject.subject] || areaTheme.color) : areaTheme.color)}
+        <p><strong>${viewStats.completed}</strong> estudados <span aria-hidden="true">·</span> <strong>${viewStats.pending}</strong> pendentes</p>
+      </div>
+    </div>`;
+
+    if (!subject) {
       const subjects = syllabus.filter((item) => item.area === area);
-      const subjectMarkup = subjects.map((subject) => {
-        const subjectPanelId = `subject-${slug(subject.subject)}`;
-        const subjectTopics = checklistTopics.filter((topic) => topic.subject === subject.subject);
-        const subjectDone = subjectTopics.filter((topic) => topicState(topic.id).done).length;
-        const groupsMarkup = subject.groups.map((group) => {
-          const groupTopics = group.topics.map((title, index) =>
-            checklistTopics.find((topic) => topic.subject === subject.subject && topic.group === group.title && topic.title === title && topic.id.endsWith(`-${index + 1}`))
-          ).filter((topic) => {
-            if (!topic) return false;
-            const status = topicState(topic.id);
-            return (filter === "all" || (filter === "done" ? status.done : !status.done)) &&
-              (!query || topic.title.toLocaleLowerCase("pt-BR").includes(query));
-          });
-          if (!groupTopics.length) return "";
-          const groupPanelId = `group-${slug(subject.subject)}-${slug(group.title)}`;
-          const groupDone = groupTopics.filter((topic) => topicState(topic.id).done).length;
-          return `<details class="topic-group" data-panel-id="${groupPanelId}" ${panelIsOpen(groupPanelId, false) ? "open" : ""}><summary><span>${escapeHtml(group.title)}</span><small>${groupDone}/${groupTopics.length} · ${percent(groupDone, groupTopics.length)}%</small></summary><div class="topic-list">${groupTopics.map((topic) => {
-            const status = topicState(topic.id);
-            return `<article class="topic-row ${status.done ? "is-done" : ""}">
-              <div class="topic-main"><label><input type="checkbox" data-checklist-toggle="${topic.id}" ${status.done ? "checked" : ""}><span>${escapeHtml(topic.title)}</span></label><span class="status-tag">${status.done ? "Concluído" : "Pendente"}</span></div>
-              <details class="topic-details" data-panel-id="notes-${topic.id}" ${panelIsOpen(`notes-${topic.id}`, false) ? "open" : ""}><summary>Data de estudo e observações</summary><div class="topic-fields">
-                <label>Data em que estudou<input type="date" data-checklist-date="${topic.id}" value="${escapeHtml(status.studiedAt || "")}" ${status.done ? "" : "disabled"}></label>
-                <label>Observações<textarea data-checklist-notes="${topic.id}" rows="2" maxlength="1000" placeholder="Anote pontos para retomar.">${escapeHtml(status.notes || "")}</textarea></label>
-              </div></details>
-            </article>`;
-          }).join("")}</div></details>`;
-        }).join("");
-        const visibleTopics = subject.groups.reduce((sum, group) => {
-          return sum + group.topics.filter((title, index) => {
-            const topic = checklistTopics.find((item) => item.subject === subject.subject && item.group === group.title && item.title === title && item.id.endsWith(`-${index + 1}`));
-            if (!topic) return false;
-            const status = topicState(topic.id);
-            return (filter === "all" || (filter === "done" ? status.done : !status.done)) &&
-              (!query || topic.title.toLocaleLowerCase("pt-BR").includes(query));
-          }).length;
-        }, 0);
-        if (!visibleTopics) return "";
-        return `<details class="subject-block" data-panel-id="${subjectPanelId}" ${panelIsOpen(subjectPanelId, true) ? "open" : ""}><summary><span>${escapeHtml(subject.subject)}</span><small>${subjectDone}/${subjectTopics.length} · ${percent(subjectDone, subjectTopics.length)}%</small></summary><div class="subject-groups">${groupsMarkup}</div></details>`;
+      const subjectCards = subjects.map((item, index) => {
+        const topics = checklistTopics.filter((topic) => topic.area === area && topic.subject === item.subject);
+        const matches = topics.filter((topic) => checklistTopicMatches(topic, filter, query));
+        if (!matches.length) return "";
+        const progress = checklistProgress(topics);
+        const accent = checklistSubjectColors[item.subject] || areaTheme.color;
+        const countLabel = topics.length === 1 ? "assunto" : "assuntos";
+        return `<button type="button" class="checklist-subject-card" data-checklist-subject="${escapeHtml(item.subject)}" style="--subject-accent:${accent}" aria-label="Abrir ${escapeHtml(item.subject)}. ${progress.completed} de ${progress.total} assuntos concluídos, ${progress.percent}%">
+          <span class="checklist-subject-icon" aria-hidden="true">${escapeHtml(item.subject.charAt(0))}</span>
+          <span class="checklist-subject-copy"><span class="checklist-card-kicker">MATÉRIA 0${index + 1}</span><strong>${escapeHtml(item.subject)}</strong><span>${progress.completed} de ${progress.total} ${countLabel}</span>${checklistProgressMarkup(progress, accent)}</span>
+          <span class="checklist-card-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M4 10h11m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </button>`;
       }).join("");
-      if (!subjectMarkup) return "";
-      return `<details class="area-block" data-panel-id="${areaPanelId}" ${panelIsOpen(areaPanelId, true) ? "open" : ""}><summary><span>${escapeHtml(area)}</span><small>${subjects.flatMap((subject) => checklistTopics.filter((topic) => topic.subject === subject.subject)).filter((topic) => topicState(topic.id).done).length} concluídos</small></summary><div class="area-subjects">${subjectMarkup}</div></details>`;
+      content.innerHTML = `${breadcrumb}${detailHero}<div class="checklist-subject-grid">${subjectCards}</div>${subjectCards ? "" : `<p class="checklist-empty">Nenhum conteúdo corresponde à busca ou ao filtro. Ajuste os critérios para ver as matérias.</p>`}`;
+      return;
+    }
+
+    const accent = checklistSubjectColors[subject.subject] || areaTheme.color;
+    const categories = subject.groups.map((group) => {
+      const groupTopics = checklistTopics.filter((topic) => topic.area === area && topic.subject === subject.subject && topic.group === group.title);
+      const matchingTopics = groupTopics.filter((topic) => checklistTopicMatches(topic, filter, query));
+      if (!matchingTopics.length) return "";
+      const progress = checklistProgress(groupTopics);
+      const panelId = `group-${slug(subject.subject)}-${slug(group.title)}`;
+      const open = checklistOpenPanels.has(panelId) || Boolean(query);
+      const topicCards = matchingTopics.map((topic) => {
+        const status = topicState(topic.id);
+        return `<article class="checklist-topic ${status.done ? "is-done" : ""}" style="--subject-accent:${accent}">
+          <label class="checklist-topic-label"><input type="checkbox" data-checklist-toggle="${escapeHtml(topic.id)}" ${status.done ? "checked" : ""}><span class="checklist-custom-check" aria-hidden="true"><svg viewBox="0 0 18 18" fill="none"><path d="m3.5 9.2 3.4 3.4 7.6-7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="checklist-topic-copy"><strong>${escapeHtml(topic.title)}</strong><small>${status.done ? "Assunto estudado" : "Toque para marcar como estudado"}</small></span>
+            <span class="checklist-topic-state">${status.done ? "Concluído" : "Pendente"}</span>
+          </label>
+          <details class="checklist-topic-notes" data-panel-id="notes-${escapeHtml(topic.id)}" ${checklistOpenPanels.has(`notes-${topic.id}`) ? "open" : ""}>
+            <summary><span aria-hidden="true">＋</span> Data de estudo e observações</summary>
+            <div class="topic-fields"><label>Data em que estudou<input type="date" data-checklist-date="${escapeHtml(topic.id)}" value="${escapeHtml(status.studiedAt || "")}" ${status.done ? "" : "disabled"}></label>
+              <label>Observações<textarea data-checklist-notes="${escapeHtml(topic.id)}" rows="2" maxlength="1000" placeholder="Anote pontos para retomar.">${escapeHtml(status.notes || "")}</textarea></label>
+            </div>
+          </details>
+        </article>`;
+      }).join("");
+      return `<details class="checklist-category" data-panel-id="${escapeHtml(panelId)}" style="--subject-accent:${accent}" ${open ? "open" : ""}>
+        <summary><span class="checklist-category-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 4.75h7.6L19 9.2v10.05H7zM14 4.9v4.7h4.7M10 13h6m-6 3.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="checklist-category-copy"><strong>${escapeHtml(group.title)}</strong><span>${progress.completed} de ${progress.total} assuntos concluídos</span>${checklistProgressMarkup(progress, accent)}</span>
+          <span class="checklist-category-count">${progress.completed}/${progress.total}<span class="checklist-category-chevron" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>
+        </summary><div class="checklist-topic-list">${topicCards}</div>
+      </details>`;
     }).join("");
-    if (!content.innerHTML) content.innerHTML = `<p class="empty-note">Nenhum conteúdo corresponde a este filtro.</p>`;
-    checklistRendered = true;
+    content.innerHTML = `${breadcrumb}${detailHero}<div class="checklist-category-list">${categories}</div>${categories ? "" : `<p class="checklist-empty">Nenhum assunto corresponde à busca ou ao filtro. Ajuste os critérios para continuar.</p>`}`;
   }
 
   function renderPage() {
@@ -762,7 +1374,9 @@
       form.elements.namedItem("studiedAt").value = today();
       updateReviewFields();
     }
-    if (form.id === "session-form") form.elements.namedItem("date").value = today();
+    if (form.id === "session-form") {
+      form.elements.namedItem("date").value = today();
+    }
   }
 
   function handleCycleSubmit(form) {
@@ -816,7 +1430,10 @@
       showStorageStatus("Confira os dados: acertos não podem superar o número de questões.", true);
       return;
     }
-    const record = { subject, type, date, minutes, questions, correct, notes: form.elements.namedItem("notes").value.trim() };
+    const record = {
+      subject, type, date, minutes, durationSeconds: minutes * 60, questions, correct,
+      notes: form.elements.namedItem("notes").value.trim()
+    };
     const id = form.elements.namedItem("recordId").value;
     const saved = update((next) => {
       if (id) {
@@ -1004,6 +1621,153 @@
       warning.hidden = true;
       warning.textContent = "";
     }
+  }
+
+  function setupPomodoroEvents() {
+    const startButton = document.getElementById("pomodoro-start");
+    startButton?.addEventListener("click", startOrPausePomodoro);
+    document.getElementById("pomodoro-reset")?.addEventListener("click", resetPomodoro);
+    document.getElementById("pomodoro-finish")?.addEventListener("click", () => {
+      const current = data.pomodoro;
+      const completed = current.mode === "free" ||
+        (current.mode !== "free" && pomodoroElapsedMs(current, Date.now()) >= current.durationMs);
+      if (!completed && !window.confirm("Encerrar esta sessão antes do tempo? Ela não será contada como concluída.")) return;
+      finishPomodoro(completed);
+    });
+    document.querySelectorAll("[data-pomodoro-mode]").forEach((button) => {
+      button.addEventListener("click", () => changePomodoroMode(button.dataset.pomodoroMode));
+    });
+
+    const editor = document.getElementById("pomodoro-session-form");
+    const editButton = document.getElementById("pomodoro-edit-details");
+    editButton?.addEventListener("click", () => {
+      editor.hidden = !editor.hidden;
+      editButton.setAttribute("aria-expanded", String(!editor.hidden));
+      if (!editor.hidden) {
+        renderPomodoroOptions();
+        document.getElementById("pomodoro-subject").focus();
+      }
+    });
+    document.getElementById("pomodoro-subject")?.addEventListener("change", renderPomodoroTopicOptions);
+    editor?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const subject = document.getElementById("pomodoro-subject").value;
+      const content = document.getElementById("pomodoro-content").value.trim();
+      const contentType = document.getElementById("pomodoro-content-type").value;
+      const saved = update((next) => {
+        next.pomodoro.subject = subject;
+        next.pomodoro.content = content;
+        next.pomodoro.contentType = contentType;
+      });
+      if (saved) {
+        editor.hidden = true;
+        editButton.setAttribute("aria-expanded", "false");
+        showPomodoroFeedback("Matéria e conteúdo da sessão atualizados.", false);
+      }
+    });
+
+    const settingsDialog = document.getElementById("pomodoro-settings-dialog");
+    const settingsForm = document.getElementById("pomodoro-settings-form");
+    document.getElementById("pomodoro-settings-open")?.addEventListener("click", () => {
+      const currentSettings = data.pomodoro.settings;
+      document.getElementById("pomodoro-focus-minutes").value = currentSettings.durations.focus;
+      document.getElementById("pomodoro-short-minutes").value = currentSettings.durations.shortBreak;
+      document.getElementById("pomodoro-long-minutes").value = currentSettings.durations.longBreak;
+      document.getElementById("pomodoro-sound-enabled").checked = currentSettings.soundEnabled;
+      document.getElementById("pomodoro-notifications-enabled").checked = currentSettings.notificationsEnabled;
+      document.getElementById("pomodoro-save-interrupted").checked = currentSettings.saveInterrupted;
+      const permissionNote = document.getElementById("pomodoro-permission-note");
+      permissionNote.textContent = !("Notification" in window)
+        ? "Notificações não são compatíveis com este navegador."
+        : currentSettings.notificationsEnabled && window.Notification.permission !== "granted"
+          ? "Ative as notificações para receber avisos fora desta página."
+          : "";
+      settingsDialog.showModal();
+    });
+    settingsForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const settings = {
+        durations: {
+          focus: Number(document.getElementById("pomodoro-focus-minutes").value),
+          shortBreak: Number(document.getElementById("pomodoro-short-minutes").value),
+          longBreak: Number(document.getElementById("pomodoro-long-minutes").value)
+        },
+        soundEnabled: document.getElementById("pomodoro-sound-enabled").checked,
+        notificationsEnabled: document.getElementById("pomodoro-notifications-enabled").checked,
+        saveInterrupted: document.getElementById("pomodoro-save-interrupted").checked
+      };
+      const permissionNote = document.getElementById("pomodoro-permission-note");
+      if (settings.notificationsEnabled && !("Notification" in window)) {
+        settings.notificationsEnabled = false;
+        document.getElementById("pomodoro-notifications-enabled").checked = false;
+        permissionNote.textContent = "Notificações não são compatíveis com este navegador; o restante das configurações será salvo.";
+      } else if (settings.notificationsEnabled && window.Notification.permission !== "granted") {
+        try {
+          const permission = await window.Notification.requestPermission();
+          if (permission !== "granted") {
+            settings.notificationsEnabled = false;
+            document.getElementById("pomodoro-notifications-enabled").checked = false;
+            permissionNote.textContent = "Permissão não concedida. O aviso visual continuará disponível.";
+          } else {
+            permissionNote.textContent = "Notificações ativadas.";
+          }
+        } catch (error) {
+          settings.notificationsEnabled = false;
+          document.getElementById("pomodoro-notifications-enabled").checked = false;
+          permissionNote.textContent = `Não foi possível solicitar permissão: ${error.message}`;
+        }
+      }
+      const saved = update((next) => {
+        next.pomodoro.settings = { ...next.pomodoro.settings, ...settings };
+        if (next.pomodoro.status === "idle") {
+          next.pomodoro.durationMs = pomodoroDurationMs(next.pomodoro);
+          next.pomodoro.remainingMs = next.pomodoro.durationMs;
+        }
+      });
+      if (saved) {
+        settingsDialog.close();
+        startPomodoroHeartbeat();
+      }
+    });
+
+    document.getElementById("pomodoro-customize")?.addEventListener("click", () => {
+      document.getElementById("pomodoro-appearance-dialog").showModal();
+    });
+    document.querySelectorAll("[data-pomodoro-accent]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const accent = button.dataset.pomodoroAccent;
+        const saved = update((next) => { next.pomodoro.settings.accent = accent; });
+        if (saved) document.getElementById("pomodoro-appearance-dialog").close();
+      });
+    });
+    document.querySelectorAll("[data-pomodoro-dialog-close]").forEach((button) => {
+      button.addEventListener("click", () => button.closest("dialog").close());
+    });
+
+    reconcilePomodoro();
+    window.addEventListener("pageshow", () => {
+      try {
+        data = loadData();
+        renderPage();
+        reconcilePomodoro();
+      } catch (error) {
+        showStorageStatus(error.message, true);
+      }
+    });
+    window.addEventListener("focus", reconcilePomodoro);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") reconcilePomodoro();
+    });
+    window.addEventListener("storage", (event) => {
+      if (event.key !== STORAGE_KEY) return;
+      try {
+        data = loadData();
+        renderPage();
+        reconcilePomodoro();
+      } catch (error) {
+        showStorageStatus(error.message, true);
+      }
+    });
   }
 
   function setupEvents() {
@@ -1221,6 +1985,38 @@
     document.getElementById("checklist-search")?.addEventListener("input", renderChecklist);
 
     document.addEventListener("click", (event) => {
+      if (page === "checklist") {
+        const areaCard = event.target.closest("[data-checklist-area]");
+        if (areaCard) {
+          checklistNavigation.area = areaCard.dataset.checklistArea;
+          checklistNavigation.subject = "";
+          renderChecklist();
+          document.getElementById("checklist-section").scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
+
+        const subjectCard = event.target.closest("[data-checklist-subject]");
+        if (subjectCard) {
+          checklistNavigation.subject = subjectCard.dataset.checklistSubject;
+          renderChecklist();
+          document.getElementById("checklist-section").scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
+
+        const checklistRoute = event.target.closest("[data-checklist-to]");
+        if (checklistRoute) {
+          if (checklistRoute.dataset.checklistTo === "areas") {
+            checklistNavigation.area = "";
+            checklistNavigation.subject = "";
+          } else if (checklistRoute.dataset.checklistTo === "subjects") {
+            checklistNavigation.subject = "";
+          }
+          renderChecklist();
+          document.getElementById("checklist-section").scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
+      }
+
       const availabilityButton = event.target.closest("[data-availability-adjust]");
       if (availabilityButton) {
         const dayIndex = Number(availabilityButton.dataset.dayIndex);
@@ -1298,10 +2094,21 @@
       }
       if (input.matches("[data-checklist-toggle]")) {
         const id = input.dataset.checklistToggle;
-        update((next) => {
+        const topic = checklistTopics.find((item) => item.id === id);
+        const groupTopics = topic
+          ? checklistTopics.filter((item) => item.area === topic.area && item.subject === topic.subject && item.group === topic.group)
+          : [];
+        const wasComplete = groupTopics.length > 0 && groupTopics.every((item) => topicState(item.id).done);
+        const saved = update((next) => {
           const previous = next.checklist[id] || { notes: "", studiedAt: "" };
           next.checklist[id] = { ...previous, done: input.checked, studiedAt: input.checked ? (previous.studiedAt || today()) : "" };
         });
+        if (saved) {
+          const nowComplete = groupTopics.length > 0 && groupTopics.every((item) => topicState(item.id).done);
+          showChecklistFeedback(nowComplete && !wasComplete
+            ? `Categoria concluída: ${topic.group}. Parabéns pelo avanço!`
+            : input.checked ? "Assunto marcado como estudado." : "Assunto voltou para pendentes.");
+        }
       }
       if (input.matches("[data-checklist-date]")) {
         const id = input.dataset.checklistDate;
@@ -1340,6 +2147,8 @@
       const notes = input.value;
       update((next) => { next.checklist[id] = { ...topicState(id), notes }; }, false);
     });
+
+    setupPomodoroEvents();
   }
 
   setupTheme();
