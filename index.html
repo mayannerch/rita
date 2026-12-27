@@ -41,6 +41,66 @@
       </section>
 
       <section class="chapter" aria-labelledby="dashboard-title">
+        <section class="pomodoro-card" id="pomodoro-card" aria-labelledby="pomodoro-title">
+          <div class="pomodoro-heading">
+            <div><span class="chapter-label lilac">Seu espaço de foco</span><h2 id="pomodoro-title">Um tempo só para você.</h2><p>Encontre seu ritmo, uma sessão de cada vez.</p></div>
+            <div class="pomodoro-modes" role="group" aria-label="Modalidade do temporizador">
+              <button type="button" class="pomodoro-mode active" data-pomodoro-mode="focus" aria-pressed="true"><span aria-hidden="true">◉</span><strong>Foco</strong><small>25 min</small></button>
+              <button type="button" class="pomodoro-mode" data-pomodoro-mode="shortBreak" aria-pressed="false"><span aria-hidden="true">☕</span><strong>Pausa curta</strong><small>5 min</small></button>
+              <button type="button" class="pomodoro-mode" data-pomodoro-mode="longBreak" aria-pressed="false"><span aria-hidden="true">☕</span><strong>Pausa longa</strong><small>15 min</small></button>
+              <button type="button" class="pomodoro-mode" data-pomodoro-mode="free" aria-pressed="false"><span aria-hidden="true">∞</span><strong>Livre</strong><small>Sem limite</small></button>
+            </div>
+          </div>
+
+          <div class="pomodoro-workspace">
+            <div class="pomodoro-clock-shell">
+              <div class="pomodoro-ring" id="pomodoro-ring">
+                <div class="pomodoro-clock-face">
+                  <span class="pomodoro-clock-caption" id="pomodoro-state-label">Pronto para começar</span>
+                  <time class="pomodoro-clock" id="pomodoro-clock" role="timer" aria-live="off">25:00</time>
+                  <span class="pomodoro-clock-mode" id="pomodoro-mode-caption">Foco · 25 min</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="pomodoro-session-summary">
+              <span class="pomodoro-subject-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4.5 5.5c2.8-1 5.3-.6 7.5 1v13c-2.2-1.6-4.7-2-7.5-1v-13Zm15 0c-2.8-1-5.3-.6-7.5 1v13c2.2-1.6 4.7-2 7.5-1v-13Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+              <span class="pomodoro-session-copy"><span>SESSÃO ATUAL</span><strong id="pomodoro-subject-summary">Sem matéria</strong><small id="pomodoro-content-summary">Escolha um assunto ou comece livremente.</small></span>
+              <button type="button" class="pomodoro-edit-button" id="pomodoro-edit-details" aria-label="Editar matéria e conteúdo" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 5 5 5M4 20l4.3-.9L19 8.4a2.1 2.1 0 0 0-3-3L5.3 16.1 4 20Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
+
+            <form class="pomodoro-session-editor" id="pomodoro-session-form" hidden>
+              <label>Matéria<select id="pomodoro-subject"><option value="">Sem matéria</option></select></label>
+              <label>Conteúdo<input id="pomodoro-content" type="text" list="pomodoro-content-options" maxlength="160" placeholder="Ex.: Porcentagem"></label>
+              <datalist id="pomodoro-content-options"></datalist>
+              <label>Tipo de atividade<select id="pomodoro-content-type"><option value="Apostila / Teoria">Teoria</option><option value="Exercícios">Exercícios</option><option value="Revisão">Revisão</option><option value="Redação">Redação</option><option value="Leitura">Leitura</option></select></label>
+              <button class="key small" type="submit">Salvar detalhes</button>
+            </form>
+
+            <div class="pomodoro-controls">
+              <button type="button" class="pomodoro-tool-button" id="pomodoro-customize" aria-label="Personalizar aparência do temporizador"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17h1.2a2 2 0 0 0 1.4-3.4 1.8 1.8 0 0 1 1.3-3.1h1.6a3 3 0 0 0 3-3c0-4.1-4-7.5-8.5-7.5Z" stroke="currentColor" stroke-width="1.6"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10" cy="7.5" r="1" fill="currentColor"/><circle cx="15" cy="8" r="1" fill="currentColor"/></svg><span>Aparência</span></button>
+              <button type="button" class="pomodoro-primary-button" id="pomodoro-start"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 10 6-10 6V6Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/></svg><span>Iniciar</span></button>
+              <button type="button" class="pomodoro-tool-button" id="pomodoro-settings-open" aria-label="Configurações do temporizador"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" stroke-width="1.6"/><path d="m19.4 13.5 1.1.9-1.5 2.6-1.3-.5a7.8 7.8 0 0 1-1.6.9l-.2 1.4h-3l-.2-1.4a7.8 7.8 0 0 1-1.6-.9l-1.3.5-1.5-2.6 1.1-.9a7 7 0 0 1 0-1.9l-1.1-.9 1.5-2.6 1.3.5a7.8 7.8 0 0 1 1.6-.9l.2-1.4h3l.2 1.4a7.8 7.8 0 0 1 1.6.9l1.3-.5 1.5 2.6-1.1.9a7 7 0 0 1 0 1.9Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" transform="translate(-1 -1)"/></svg><span>Configurações</span></button>
+            </div>
+            <div class="pomodoro-utility-actions">
+              <button type="button" class="pomodoro-text-button" id="pomodoro-reset"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 11a7.5 7.5 0 1 1 1.7 5.2M4.5 5v6h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Reiniciar</button>
+              <button type="button" class="pomodoro-text-button" id="pomodoro-finish"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M9 9h6v6H9z" fill="currentColor"/></svg>Finalizar sessão</button>
+            </div>
+            <p class="pomodoro-feedback" id="pomodoro-feedback" role="status" aria-live="polite" hidden></p>
+          </div>
+
+          <section class="pomodoro-statistics" aria-labelledby="pomodoro-stats-title">
+            <div class="pomodoro-statistics-heading"><div><span class="chapter-label ice">Seu histórico real</span><h3 id="pomodoro-stats-title">Ritmo de estudos</h3></div><a class="pomodoro-charts-link" href="pages/desempenho.html">Gráficos <span aria-hidden="true">↗</span></a></div>
+            <div class="pomodoro-stat-grid">
+              <article><span>Hoje</span><strong id="pomodoro-today-time">0 min</strong></article>
+              <article><span>Nesta semana</span><strong id="pomodoro-week-time">0 min</strong></article>
+              <article><span>Sessões concluídas</span><strong id="pomodoro-sessions-count">0</strong></article>
+              <article><span>Sequência</span><strong><span id="pomodoro-streak">0</span> dias</strong></article>
+            </div>
+            <div class="pomodoro-week-chart" id="pomodoro-week-chart" role="img" aria-label="Tempo de estudo dos últimos sete dias"></div>
+          </section>
+        </section>
+
         <span class="chapter-label">Painel de acompanhamento</span>
         <h2 class="section-title" id="dashboard-title">Seu progresso, hoje.</h2>
         <div class="metric-grid dashboard-metrics">
@@ -75,6 +135,35 @@
       </div>
     </div>
   </main>
+  <dialog class="pomodoro-dialog" id="pomodoro-settings-dialog" aria-labelledby="pomodoro-settings-title">
+    <div class="pomodoro-dialog-heading"><div><span class="chapter-label lilac">Personalize seu ritmo</span><h2 id="pomodoro-settings-title">Configurações</h2></div><button type="button" class="pomodoro-dialog-close" data-pomodoro-dialog-close aria-label="Fechar configurações">×</button></div>
+    <form id="pomodoro-settings-form">
+      <fieldset class="pomodoro-duration-settings"><legend>Duração das sessões</legend>
+        <label>Foco <span><input id="pomodoro-focus-minutes" type="number" min="1" max="180" required> min</span></label>
+        <label>Pausa curta <span><input id="pomodoro-short-minutes" type="number" min="1" max="180" required> min</span></label>
+        <label>Pausa longa <span><input id="pomodoro-long-minutes" type="number" min="1" max="180" required> min</span></label>
+      </fieldset>
+      <fieldset class="pomodoro-preferences"><legend>Preferências</legend>
+        <label><span><strong>Som ao concluir</strong><small>Um aviso sonoro discreto ao terminar.</small></span><input id="pomodoro-sound-enabled" type="checkbox"></label>
+        <label><span><strong>Notificações do navegador</strong><small>Avise mesmo quando outra aba estiver aberta.</small></span><input id="pomodoro-notifications-enabled" type="checkbox"></label>
+        <label><span><strong>Salvar sessões interrompidas</strong><small>Registra somente o tempo efetivamente estudado.</small></span><input id="pomodoro-save-interrupted" type="checkbox"></label>
+      </fieldset>
+      <p class="pomodoro-permission-note" id="pomodoro-permission-note" role="status"></p>
+      <div class="pomodoro-dialog-actions"><button type="button" class="outline-key" data-pomodoro-dialog-close>Cancelar</button><button type="submit" class="key">Salvar configurações</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="pomodoro-dialog pomodoro-appearance-dialog" id="pomodoro-appearance-dialog" aria-labelledby="pomodoro-appearance-title">
+    <div class="pomodoro-dialog-heading"><div><span class="chapter-label lilac">Seu temporizador</span><h2 id="pomodoro-appearance-title">Aparência</h2></div><button type="button" class="pomodoro-dialog-close" data-pomodoro-dialog-close aria-label="Fechar aparência">×</button></div>
+    <p>Escolha uma cor de destaque para acompanhar seu foco.</p>
+    <div class="pomodoro-color-options" role="group" aria-label="Cor do temporizador">
+      <button type="button" class="pomodoro-color-option" data-pomodoro-accent="lilac" style="--swatch:#8061d8" aria-pressed="true"><span></span><strong>Lilás</strong></button>
+      <button type="button" class="pomodoro-color-option" data-pomodoro-accent="blue" style="--swatch:#5879df" aria-pressed="false"><span></span><strong>Azul</strong></button>
+      <button type="button" class="pomodoro-color-option" data-pomodoro-accent="rose" style="--swatch:#d7659c" aria-pressed="false"><span></span><strong>Rosa</strong></button>
+      <button type="button" class="pomodoro-color-option" data-pomodoro-accent="teal" style="--swatch:#3d9b8a" aria-pressed="false"><span></span><strong>Verde-água</strong></button>
+    </div>
+    <div class="pomodoro-dialog-actions"><button type="button" class="key" data-pomodoro-dialog-close>Concluído</button></div>
+  </dialog>
   <footer class="footer">
     <div class="footer-main">
       <div class="footer-copy"><a class="wordmark" href="index.html"><span class="brand-mark"></span>mayanne linda</a><p>Um espaço pessoal para planejar, registrar e acompanhar seus estudos.</p><p class="storage-note" id="storage-status" role="status">Verificando armazenamento local…</p></div>
