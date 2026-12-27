@@ -25,6 +25,29 @@
         <article class="metric"><span>Questões resolvidas</span><strong id="questions-total">0</strong></article>
         <article class="metric"><span>Tempo registrado</span><strong id="performance-time">0h</strong></article>
       </div>
+      <section class="study-time-card" aria-labelledby="study-time-title">
+        <div class="study-time-heading">
+          <div><span class="chapter-label lilac">Seu histórico real</span><h2 id="study-time-title">Tempo de estudo por matéria</h2><p id="study-chart-period" class="study-chart-period"></p></div>
+          <div class="study-time-controls" aria-label="Navegar pelos períodos">
+            <button type="button" class="icon-button" id="study-period-previous" aria-label="Período anterior">←</button>
+            <select id="study-period" aria-label="Período do gráfico">
+              <option value="day">Dia</option><option value="week" selected>Semana</option><option value="month">Mês</option><option value="year">Ano</option><option value="all">Tudo</option>
+            </select>
+            <button type="button" class="icon-button" id="study-period-next" aria-label="Próximo período">→</button>
+          </div>
+        </div>
+        <div id="study-chart-empty" class="study-chart-empty" role="status" hidden>
+          <span class="study-empty-icon" aria-hidden="true">◷</span><strong>Nenhum estudo neste período</strong><p>Registre uma sessão de estudo para visualizar seu tempo por matéria.</p>
+        </div>
+        <div id="study-chart-visual" class="study-chart-visual">
+          <div class="study-pie-wrap">
+            <svg id="study-pie-chart" viewBox="0 0 200 200" role="img" aria-label="Distribuição do tempo de estudo entre matérias"></svg>
+            <div class="study-pie-center"><span>Total no período</span><strong id="study-chart-total">0 min</strong></div>
+          </div>
+          <p id="study-chart-selection" class="study-chart-selection">Selecione uma fatia para ver o tempo da matéria.</p>
+          <div id="study-chart-legend" class="study-chart-legend" aria-label="Legenda de tempo por matéria"></div>
+        </div>
+      </section>
       <div class="section-intro"><span class="chapter-label lilac">Nova atividade</span><h2 class="feature-title">O que você estudou?</h2><p class="body-large">Os campos de questões e acertos são opcionais para sessões sem exercícios.</p></div>
       <form class="data-form" id="session-form">
         <input type="hidden" name="recordId">
