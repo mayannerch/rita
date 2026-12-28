@@ -3,8 +3,6 @@
 
   const STORAGE_KEY = "mayanne-linda-study-data-v1";
   const THEME_KEY = "mayanne-linda-theme";
-  const ACCENT_KEY = "mayanne-linda-planning-accent";
-  const PLANNING_ACCENTS = ["#2563eb", "#7c3aed", "#db5b37", "#0f9f83", "#d13976"];
   const page = document.body.dataset.page;
   const syllabus = window.enemSyllabus;
   const checklistTopics = syllabus.flatMap((subject) =>
@@ -56,29 +54,6 @@
       }
     });
     menu.append(picker);
-    if (page === "planning") {
-      const accentPicker = document.createElement("label");
-      accentPicker.className = "theme-switcher theme-accent-picker";
-      accentPicker.innerHTML = `<span>Cor de destaque</span><input type="color" aria-label="Escolher cor de destaque">`;
-      const input = accentPicker.querySelector("input");
-      try {
-        const savedAccent = localStorage.getItem(ACCENT_KEY);
-        input.value = savedAccent && /^#[0-9a-f]{6}$/i.test(savedAccent) ? savedAccent : "#2563eb";
-      } catch (error) {
-        showStorageStatus(`Não foi possível carregar a cor de destaque: ${error.message}`, true);
-        input.value = "#2563eb";
-      }
-      document.body.style.setProperty("--signal", input.value);
-      input.addEventListener("input", () => {
-        document.body.style.setProperty("--signal", input.value);
-        try {
-          localStorage.setItem(ACCENT_KEY, input.value);
-        } catch (error) {
-          showStorageStatus(`Não foi possível salvar a cor de destaque: ${error.message}`, true);
-        }
-      });
-      menu.append(accentPicker);
-    }
     const navCta = document.querySelector(".nav-cta");
     if (navCta) {
       const drawerCta = navCta.cloneNode(true);
