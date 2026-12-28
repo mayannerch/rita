@@ -12,8 +12,8 @@
 </head>
 <body data-page="planning">
   <header class="masthead"><nav class="nav-shell" aria-label="Navegação principal">
-    <a class="wordmark" href="../index.html"><span class="brand-mark"></span>mayanne linda</a>
-    <div class="nav-menu"><a href="../index.html">Painel</a><a class="active" href="planejamento.html">Planejamento</a><a href="revisoes.html">Revisões</a><a href="desempenho.html">Desempenho</a><a href="checklist-enem.html">Checklist ENEM</a><a href="informacoes.html">Informações</a></div>
+    <a class="wordmark" href="../index.html"><svg class="brand-mark" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path class="brand-mark-outline" d="M18 2.75 31.25 10.375v15.25L18 33.25 4.75 25.625v-15.25L18 2.75Z" stroke="currentColor" stroke-width="1.5"/><path class="brand-mark-letter" d="M10.5 24V12l7.5 7 7.5-7v12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle class="brand-mark-accent" cx="27.5" cy="8.5" r="3" fill="var(--signal)" stroke="var(--canvas)" stroke-width="1.5"/></svg>mayanne linda</a>
+    <div class="nav-menu"><a href="../index.html">Painel</a><a class="active" href="planejamento.html">Cronograma</a><a href="revisoes.html">Revisões</a><a href="desempenho.html">Evolução</a><a href="checklist-enem.html">Conteúdos</a><a href="informacoes.html">Observações</a></div>
     <a class="key small nav-cta" href="checklist-enem.html">Acompanhar estudos</a>
     <button class="menu-button" type="button" aria-label="Abrir menu" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><path d="M3 6h16M3 11h16M3 16h16" stroke="currentColor" stroke-width="1.5"/></svg></button>
   </nav></header>
@@ -49,6 +49,25 @@
           <button type="button" class="key" id="add-planning-activity">+ Adicionar atividade</button>
         </div>
 
+        <div class="planner-filters" aria-label="Filtros de atividades">
+          <label>Estado
+            <select id="planning-status-filter" aria-label="Filtrar por estado">
+              <option value="all">Todas as atividades</option><option value="pending">Pendentes</option><option value="done">Concluídas</option>
+            </select>
+          </label>
+          <label>Tipo
+            <select id="planning-type-filter" aria-label="Filtrar por tipo">
+              <option value="all">Todos os tipos</option><option value="review">Revisões</option><option value="simulado">Simulados</option>
+            </select>
+          </label>
+          <label>Área
+            <select id="planning-area-filter" aria-label="Filtrar por área">
+              <option value="all">Todas as áreas</option><option value="Exatas">Exatas</option><option value="Natureza">Natureza</option><option value="Humanas">Humanas</option><option value="Redação">Redação</option><option value="Linguagens">Linguagens</option>
+            </select>
+          </label>
+          <span class="filter-hint">Arraste uma atividade para outro dia para reprogramá-la.</span>
+        </div>
+
         <div class="planning-metrics">
           <article class="planning-metric">
             <span>Hoje</span><strong id="today-progress-count">0 / 0</strong><small>atividades concluídas</small><div class="track"><div class="fill blue" id="today-progress-bar"></div></div>
@@ -57,7 +76,10 @@
             <span>Esta semana</span><strong id="week-progress-percent">0%</strong><small id="week-progress-count">0 de 0 finalizadas</small><div class="track"><div class="fill lilac-fill" id="week-progress-bar"></div></div>
           </article>
           <article class="planning-metric streak-metric">
-            <div><span>Sequência</span><strong>🔥 <b id="streak-current">0</b> dias</strong></div><small>Recorde: <b id="streak-best">0</b> dias</small><div class="streak-history" id="streak-history" aria-label="Histórico recente"></div>
+            <div><span>Sequência</span><strong><span class="streak-flame" id="streak-flame" aria-hidden="true">🔥</span> <b id="streak-current">0</b> <span id="streak-day-label">dias</span></strong><small class="streak-level" id="streak-level">A faísca está acesa</small></div>
+            <small>Recorde: <b id="streak-best">0</b> <span id="streak-best-label">dias</span> <span aria-hidden="true">·</span> Escudos: <b id="streak-shields">0</b></small>
+            <button type="button" class="streak-shield-button" id="use-streak-shield" hidden>Proteger ontem</button>
+            <div class="streak-history" id="streak-history" aria-label="Histórico recente dos últimos dias"></div>
           </article>
         </div>
 
@@ -79,6 +101,9 @@
                 <option value="Matemática">Matemática</option><option value="Biologia">Biologia</option><option value="Química">Química</option><option value="Física">Física</option><option value="Linguagens">Linguagens</option><option value="Humanas">Humanas</option><option value="Redação">Redação</option>
               </select>
             </label>
+              <label>Tipo de atividade
+                <select name="activityType"><option value="study">Estudo</option><option value="review">Revisão</option><option value="simulado">Simulado</option></select>
+              </label>
             <label>Conteúdo específico<input name="content" required maxlength="120" placeholder="Ex.: Funções exponenciais"></label>
             <label>Data da atividade<input name="date" type="date" required></label>
             <label>Horário ou período (opcional)<input name="time" type="time"></label>
@@ -119,7 +144,7 @@
     </section>
     <div class="no-ads"><div class="no-ads-copy"><span class="chapter-label ice">Continue seu percurso</span><h2>Planejamento e progresso juntos.</h2><p>Registre cada sessão de estudo para atualizar a meta semanal e seu histórico.</p></div><a class="key" href="desempenho.html">Registrar estudo →</a></div>
   </div></main>
-  <footer class="footer"><div class="footer-main"><div class="footer-copy"><a class="wordmark" href="../index.html"><span class="brand-mark"></span>mayanne linda</a><p>Planeje, revise e acompanhe seu avanço.</p><p class="storage-note" id="storage-status" role="status">Verificando armazenamento local…</p></div><div class="footer-nav"><div><strong>Navegue</strong><a href="../index.html">Painel</a><a href="planejamento.html">Planejamento</a><a href="revisoes.html">Revisões</a></div><div><strong>Acompanhe</strong><a href="desempenho.html">Desempenho</a><a href="checklist-enem.html">Checklist ENEM</a><a href="informacoes.html">Informações</a></div></div></div><div class="footer-bottom">mayanne linda — seus dados ficam salvos neste navegador.</div><div class="aftermark" aria-hidden="true">mayanne linda</div></footer>
+  <footer class="footer"><div class="footer-main"><div class="footer-copy"><a class="wordmark" href="../index.html"><svg class="brand-mark" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path class="brand-mark-outline" d="M18 2.75 31.25 10.375v15.25L18 33.25 4.75 25.625v-15.25L18 2.75Z" stroke="currentColor" stroke-width="1.5"/><path class="brand-mark-letter" d="M10.5 24V12l7.5 7 7.5-7v12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle class="brand-mark-accent" cx="27.5" cy="8.5" r="3" fill="var(--signal)" stroke="var(--canvas)" stroke-width="1.5"/></svg>mayanne linda</a><p>Planeje, revise e acompanhe seu avanço.</p><p class="storage-note" id="storage-status" role="status">Verificando armazenamento local…</p></div><div class="footer-nav"><div><strong>Navegue</strong><a href="../index.html">Painel</a><a href="planejamento.html">Cronograma</a><a href="revisoes.html">Revisões</a></div><div><strong>Acompanhe</strong><a href="desempenho.html">Evolução</a><a href="checklist-enem.html">Conteúdos</a><a href="informacoes.html">Observações</a></div></div></div><div class="footer-bottom">mayanne linda — seus dados ficam salvos neste navegador.</div><div class="aftermark" aria-hidden="true">mayanne linda</div></footer>
   <script src="../assets/js/enem-data.js"></script><script src="../assets/js/script.js"></script>
 </body>
 </html>

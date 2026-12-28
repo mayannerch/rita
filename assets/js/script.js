@@ -3,6 +3,8 @@
 
   const STORAGE_KEY = "mayanne-linda-study-data-v1";
   const THEME_KEY = "mayanne-linda-theme";
+  const ACCENT_KEY = "mayanne-linda-planning-accent";
+  const PLANNING_ACCENTS = ["#2563eb", "#7c3aed", "#db5b37", "#0f9f83", "#d13976"];
   const page = document.body.dataset.page;
   const syllabus = window.enemSyllabus;
   const checklistTopics = syllabus.flatMap((subject) =>
@@ -54,6 +56,35 @@
       }
     });
     menu.append(picker);
+    if (page === "planning") {
+      const accentPicker = document.createElement("label");
+      accentPicker.className = "theme-switcher theme-accent-picker";
+      accentPicker.innerHTML = `<span>Cor de destaque</span><input type="color" aria-label="Escolher cor de destaque">`;
+      const input = accentPicker.querySelector("input");
+      try {
+        const savedAccent = localStorage.getItem(ACCENT_KEY);
+        input.value = savedAccent && /^#[0-9a-f]{6}$/i.test(savedAccent) ? savedAccent : "#2563eb";
+      } catch (error) {
+        showStorageStatus(`Não foi possível carregar a cor de destaque: ${error.message}`, true);
+        input.value = "#2563eb";
+      }
+      document.body.style.setProperty("--signal", input.value);
+      input.addEventListener("input", () => {
+        document.body.style.setProperty("--signal", input.value);
+        try {
+          localStorage.setItem(ACCENT_KEY, input.value);
+        } catch (error) {
+          showStorageStatus(`Não foi possível salvar a cor de destaque: ${error.message}`, true);
+        }
+      });
+      menu.append(accentPicker);
+    }
+    const navCta = document.querySelector(".nav-cta");
+    if (navCta) {
+      const drawerCta = navCta.cloneNode(true);
+      drawerCta.classList.add("nav-drawer-cta");
+      menu.append(drawerCta);
+    }
   }
 
   function slug(value) {
@@ -158,6 +189,9 @@
         setupComplete: false,
         availability: [0, 0, 0, 0, 0, 0, 0],
         activities: [],
+        streakShields: 0,
+        streakShieldWeeks: [],
+        protectedDates: [],
         view: "weekly",
         anchorDate: today()
       }
@@ -198,11 +232,17 @@
         : [0, 0, 0, 0, 0, 0, 0];
       while (parsed.planning.availability.length < 7) parsed.planning.availability.push(0);
       parsed.planning.activities = Array.isArray(parsed.planning.activities) ? parsed.planning.activities : [];
+      parsed.planning.streakShields = Math.max(0, Number(parsed.planning.streakShields) || 0);
+      parsed.planning.streakShieldWeeks = Array.isArray(parsed.planning.streakShieldWeeks) ? parsed.planning.streakShieldWeeks : [];
+      parsed.planning.protectedDates = Array.isArray(parsed.planning.protectedDates) ? parsed.planning.protectedDates : [];
       parsed.planning.view = parsed.planning.view === "monthly" ? "monthly" : "weekly";
       parsed.planning.anchorDate = parsed.planning.anchorDate || today();
       if (!parsed.planning.previous || !Array.isArray(parsed.planning.previous.activities) ||
         !Array.isArray(parsed.planning.previous.availability)) delete parsed.planning.previous;
     }
+    parsed.planning.streakShields = Math.max(0, Number(parsed.planning.streakShields) || 0);
+    parsed.planning.streakShieldWeeks = Array.isArray(parsed.planning.streakShieldWeeks) ? parsed.planning.streakShieldWeeks : [];
+    parsed.planning.protectedDates = Array.isArray(parsed.planning.protectedDates) ? parsed.planning.protectedDates : [];
     parsed.pomodoro = normalizePomodoro(parsed.pomodoro);
     return parsed;
   }
@@ -229,12 +269,29 @@
   function update(mutator, rerender) {
     const next = JSON.parse(JSON.stringify(data));
     mutator(next);
+    grantWeeklyStreakShield(next);
     if (saveData(next)) {
       if (rerender !== false) renderPage();
       return true;
     }
     if (rerender !== false) renderPage();
     return false;
+  }
+
+  function grantWeeklyStreakShield(next) {
+    const planning = next.planning;
+    const goalMinutes = Number(next.weeklyGoal || 0) * 60;
+    if (!planning || !goalMinutes) return;
+    const weekStart = mondayOf(today());
+    if (planning.streakShieldWeeks.includes(weekStart)) return;
+    const weekEnd = shiftDate(weekStart, 7);
+    const studiedMinutes = next.sessions
+      .filter((session) => session.date >= weekStart && session.date < weekEnd)
+      .reduce((sum, session) => sum + studySeconds(session) / 60, 0);
+    if (studiedMinutes >= goalMinutes) {
+      planning.streakShieldWeeks.push(weekStart);
+      planning.streakShields += 1;
+    }
   }
 
   function escapeHtml(value) {
@@ -789,6 +846,31 @@
       .sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
   }
 
+  function filteredDayActivities(dateString) {
+    const status = document.getElementById("planning-status-filter")?.value || "all";
+    const type = document.getElementById("planning-type-filter")?.value || "all";
+    const area = document.getElementById("planning-area-filter")?.value || "all";
+    return dayActivities(dateString).filter((activity) =>
+      (status === "all" || (status === "done" ? activity.done : !activity.done)) &&
+      (type === "all" || (activity.activityType || "study") === type) &&
+      (area === "all" || subjectArea(activity.subject) === area)
+    );
+  }
+
+  function subjectArea(subject) {
+    if (subject === "Matemática") return "Exatas";
+    if (["Biologia", "Química", "Física"].includes(subject)) return "Natureza";
+    if (subject === "Humanas") return "Humanas";
+    if (subject === "Redação") return "Redação";
+    return "Linguagens";
+  }
+
+  function planningActivityColor(activity) {
+    if (activity.activityType === "review") return "#8757d9";
+    if (activity.activityType === "simulado") return "#ed7443";
+    return subjectColor(activity.subject);
+  }
+
   function getStreak() {
     const completedKeys = new Set();
     const dateSet = new Set(data.planning.activities.map((activity) => activity.date));
@@ -796,6 +878,7 @@
       const activities = dayActivities(dateString);
       if (activities.length && activities.every((activity) => activity.done)) completedKeys.add(dateString);
     });
+    (data.planning.protectedDates || []).forEach((dateString) => completedKeys.add(dateString));
 
     let cursor = today();
     if (!completedKeys.has(cursor)) cursor = shiftDate(cursor, -1);
@@ -834,15 +917,17 @@
   }
 
   function renderPlanningActivityCard(activity) {
-    const color = subjectColor(activity.subject);
+    const color = planningActivityColor(activity);
     const overdue = !activity.done && activity.date < today();
-    return `<article class="activity-card ${activity.done ? "done" : ""} ${overdue ? "overdue" : ""}" data-activity-id="${escapeHtml(activity.id)}" style="--subject-color:${color}" tabindex="0" aria-label="Ver atividade: ${escapeHtml(activity.content)}">
+    const activityType = activity.activityType || "study";
+    const typeLabel = activityType === "review" ? "Revisão" : activityType === "simulado" ? "Simulado" : activity.subject;
+    return `<article class="activity-card ${activity.done ? "done" : ""} ${overdue ? "overdue" : ""}" data-activity-id="${escapeHtml(activity.id)}" draggable="true" style="--subject-color:${color};--area-color:${subjectColor(activity.subject)}" tabindex="0" aria-label="Ver atividade: ${escapeHtml(activity.content)}">
       <div class="activity-card-head">
         <label><input type="checkbox" data-planning-toggle="${escapeHtml(activity.id)}" ${activity.done ? "checked" : ""}><strong class="activity-content">${escapeHtml(activity.content)}</strong></label>
         <div class="activity-actions"><button type="button" data-action="edit-planning" data-id="${escapeHtml(activity.id)}" aria-label="Editar atividade">✎</button><button type="button" data-action="delete-planning" data-id="${escapeHtml(activity.id)}" aria-label="Excluir atividade">×</button></div>
       </div>
       <span>${activity.time ? escapeHtml(activity.time) + " · " : ""}${minutesLabel(Number(activity.duration))}</span>
-      <span class="activity-subject">${escapeHtml(activity.subject)}${overdue ? " · Atrasada" : activity.done ? " · Concluída" : " · Pendente"}</span>
+      <span class="activity-subject"><span class="subject-area-tag">${escapeHtml(subjectArea(activity.subject))}</span><span class="activity-type-tag">${escapeHtml(typeLabel)}</span>${overdue ? " · Atrasada" : activity.done ? " · Concluída" : " · Pendente"}</span>
     </article>`;
   }
 
@@ -858,14 +943,15 @@
       const dateString = shiftDate(start, index);
       const date = dateFromKey(dateString);
       const activities = dayActivities(dateString);
+      const visibleActivities = filteredDayActivities(dateString);
       const planned = plannedMinutes(dateString);
       const available = availabilityMinutes(dateString);
       const completed = activities.filter((activity) => activity.done).length;
       const status = !activities.length ? "empty" : completed === activities.length ? "complete" : completed ? "partial" : "pending";
-      const dayColor = activities.length ? `--day-color:${subjectColor(activities[0].subject)}` : "";
-      return `<section class="week-day ${dateString === today() ? "today" : ""} ${status}" style="${dayColor}">
+      const dayColor = activities.length ? `--day-color:${planningActivityColor(activities[0])}` : "";
+      return `<section class="week-day ${dateString === today() ? "today" : ""} ${status}" data-day-date="${dateString}" style="${dayColor}">
         <div class="week-day-head"><div><strong>${label}</strong><span>${String(date.getDate()).padStart(2, "0")}</span></div><div class="day-capacity ${planned > available ? "over" : ""}">${minutesLabel(planned)}<br>/${minutesLabel(available)}</div></div>
-        ${activities.map(renderPlanningActivityCard).join("") || `<span class="activity-subject no-activities">Sem atividades</span>`}
+        ${visibleActivities.map(renderPlanningActivityCard).join("") || `<span class="activity-subject no-activities">${activities.length ? "Sem resultados" : "Sem atividades"}</span>`}
         <button type="button" class="day-add-button" data-add-date="${dateString}" aria-label="Adicionar atividade em ${label} ${date.getDate()}">+ Adicionar</button>
       </section>`;
     }).join("");
@@ -886,15 +972,17 @@
       date.setDate(gridStart.getDate() + index);
       const dateString = dateKey(date);
       const activities = dayActivities(dateString);
+      const visibleActivities = filteredDayActivities(dateString);
       const completed = activities.filter((activity) => activity.done).length;
       const status = !activities.length ? "empty" : completed === activities.length ? "complete" : completed ? "partial" : "pending";
-      const dayColor = activities.length ? `--day-color:${subjectColor(activities[0].subject)}` : "";
-      const dots = activities.slice(0, 8).map((activity) =>
-        `<span class="month-dot ${activity.done ? "done" : ""}" style="--subject-color:${subjectColor(activity.subject)}" title="${escapeHtml(activity.subject)}"></span>`
+      const dayColor = activities.length ? `--day-color:${planningActivityColor(activities[0])}` : "";
+      const pills = visibleActivities.slice(0, 2).map((activity) =>
+        `<span class="month-task-pill ${activity.done ? "done" : ""} ${activity.activityType === "review" ? "review" : activity.activityType === "simulado" ? "simulado" : ""}" data-activity-id="${escapeHtml(activity.id)}" draggable="true" style="--subject-color:${planningActivityColor(activity)};--area-color:${subjectColor(activity.subject)}" title="${escapeHtml(activity.content)}">${escapeHtml(activity.content)}</span>`
       ).join("");
       const ariaStatus = status === "empty" ? "sem atividades" : status === "complete" ? "concluído" : status === "partial" ? "parcialmente concluído" : "pendente";
+      const remaining = visibleActivities.length - Math.min(visibleActivities.length, 2);
       markup += `<div class="month-day ${date.getMonth() !== month ? "outside" : ""} ${dateString === today() ? "today" : ""} ${status}" style="${dayColor}" data-month-date="${dateString}" role="button" tabindex="0" aria-label="${formatDate(dateString)}, ${ariaStatus}">
-        <strong class="month-day-number">${date.getDate()}</strong><div class="month-dots">${dots}</div>${activities.length ? `<span class="month-day-count">${completed}/${activities.length} concluídas</span>` : ""}
+        <strong class="month-day-number">${date.getDate()}</strong><div class="month-task-pills">${pills}${remaining > 0 ? `<span class="month-day-count">+${remaining} mais</span>` : ""}</div>${activities.length ? `<span class="month-day-count">${completed}/${activities.length} concluídas</span>` : ""}
       </div>`;
     }
     markup += "</div>";
@@ -918,10 +1006,47 @@
     const streak = getStreak();
     document.getElementById("streak-current").textContent = streak.current;
     document.getElementById("streak-best").textContent = streak.best;
-    const history = Array.from({ length: 14 }, (_, index) => shiftDate(today(), index - 13));
-    document.getElementById("streak-history").innerHTML = history.map((dateString) =>
-      `<span class="streak-day ${streak.completedKeys.has(dateString) ? "done" : ""} ${dateString === today() ? "today" : ""}" title="${formatDate(dateString)}"></span>`
-    ).join("");
+    document.getElementById("streak-day-label").textContent = streak.current === 1 ? "dia" : "dias";
+    document.getElementById("streak-best-label").textContent = streak.best === 1 ? "dia" : "dias";
+    document.getElementById("streak-shields").textContent = data.planning.streakShields;
+    const streakCard = document.querySelector(".streak-metric");
+    const level = streak.current >= 30 ? "legendary" : streak.current >= 15 ? "intense" : streak.current >= 4 ? "vibrant" : "spark";
+    streakCard.dataset.level = level;
+    document.getElementById("streak-level").textContent = ({
+      spark: streak.current ? "Faísca em crescimento · 1–3 dias" : "Acenda a primeira chama",
+      vibrant: "Chama vibrante · 4–14 dias",
+      intense: "Chama intensa · 15–29 dias",
+      legendary: "Nível lendário · 30+ dias"
+    })[level];
+    const yesterday = shiftDate(today(), -1);
+    const shieldButton = document.getElementById("use-streak-shield");
+    shieldButton.hidden = false;
+    shieldButton.disabled = !data.planning.streakShields || streak.completedKeys.has(yesterday);
+    shieldButton.textContent = streak.completedKeys.has(yesterday)
+      ? "Sequência de ontem segura"
+      : data.planning.streakShields
+        ? `Proteger ontem · ${data.planning.streakShields} ${data.planning.streakShields === 1 ? "escudo" : "escudos"}`
+        : "Ganhe escudos ao cumprir a meta semanal";
+    shieldButton.title = data.planning.streakShields
+      ? "Usa um escudo para cobrir ontem e preservar a sequência."
+      : "Você ganha um escudo ao cumprir sua meta semanal de estudos.";
+    const history = Array.from({ length: 7 }, (_, index) => shiftDate(today(), index - 6));
+    document.getElementById("streak-history").innerHTML = history.map((dateString) => {
+      const activities = dayActivities(dateString);
+      const isToday = dateString === today();
+      const isProtected = (data.planning.protectedDates || []).includes(dateString);
+      const isDone = streak.completedKeys.has(dateString) && !isProtected;
+      const state = isProtected ? "protected" : isToday
+        ? !activities.length ? "today-empty" : activities.every((activity) => activity.done) ? "today-done" : "today-pending"
+        : !activities.length ? "no-activity" : isDone ? "done" : "missed";
+      const stateLabel = state === "protected" ? "protegido por escudo" : state === "today-empty"
+        ? "hoje, sem atividade programada" : state === "today-done"
+        ? "hoje, concluído" : state === "today-pending"
+        ? (activities.some((activity) => activity.done) ? "hoje, em andamento" : "hoje, ainda por concluir")
+        : state === "no-activity" ? "sem atividade programada" : state === "done" ? "concluído" : "dia falhado";
+      const weekday = dateFromKey(dateString).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+      return `<span class="streak-history-day" title="${weekday}, ${formatDate(dateString)}: ${stateLabel}" aria-label="${weekday}, ${formatDate(dateString)}: ${stateLabel}"><span class="streak-day ${state} ${isToday ? "today" : ""}"></span><span class="streak-weekday">${weekday}</span></span>`;
+    }).join("");
   }
 
   function renderPlanning() {
@@ -977,12 +1102,12 @@
 
   function renderMonthlyDayPanel(dateString) {
     const panel = document.getElementById("monthly-day-panel");
-    const activities = dayActivities(dateString);
+    const activities = filteredDayActivities(dateString);
     document.getElementById("monthly-day-title").textContent = formatDate(dateString);
     document.getElementById("monthly-day-list").innerHTML = activities.length
-      ? activities.map((activity) => `<article class="monthly-day-item ${activity.done ? "done" : ""} ${!activity.done && activity.date < today() ? "overdue" : ""}" data-activity-id="${escapeHtml(activity.id)}" tabindex="0" style="--subject-color:${subjectColor(activity.subject)}">
+      ? activities.map((activity) => `<article class="monthly-day-item ${activity.done ? "done" : ""} ${!activity.done && activity.date < today() ? "overdue" : ""}" data-activity-id="${escapeHtml(activity.id)}" tabindex="0" style="--subject-color:${planningActivityColor(activity)};--area-color:${subjectColor(activity.subject)}">
           <input type="checkbox" data-planning-toggle="${escapeHtml(activity.id)}" ${activity.done ? "checked" : ""}>
-          <div><strong>${escapeHtml(activity.content)}</strong><span>${escapeHtml(activity.subject)} · ${activity.time ? escapeHtml(activity.time) + " · " : ""}${minutesLabel(Number(activity.duration))}${!activity.done && activity.date < today() ? " · Atrasada" : activity.done ? " · Concluída" : " · Pendente"}</span></div>
+          <div><strong>${escapeHtml(activity.content)}</strong><span><span class="subject-area-tag">${escapeHtml(subjectArea(activity.subject))}</span> ${activity.activityType === "review" ? "· Revisão · " : activity.activityType === "simulado" ? "· Simulado · " : `· ${escapeHtml(activity.subject)} · `}${activity.time ? escapeHtml(activity.time) + " · " : ""}${minutesLabel(Number(activity.duration))}${!activity.done && activity.date < today() ? " · Atrasada" : activity.done ? " · Concluída" : " · Pendente"}</span></div>
           <div class="activity-actions"><button type="button" data-action="edit-planning" data-id="${escapeHtml(activity.id)}" aria-label="Editar">✎</button><button type="button" data-action="delete-planning" data-id="${escapeHtml(activity.id)}" aria-label="Excluir">×</button></div>
         </article>`).join("")
       : `<p class="empty-note">Nenhuma atividade neste dia.</p>`;
@@ -1589,6 +1714,7 @@
       ? (document.querySelector(".month-day.today")?.dataset.monthDate || data.planning.anchorDate)
       : today();
     form.elements.namedItem("duration").value = "60";
+    form.elements.namedItem("activityType").value = "study";
     document.getElementById("planning-modal-title").textContent = "Adicionar atividade";
     document.querySelector("#planning-modal .chapter-label").textContent = "Nova atividade";
     form.querySelector('[type="submit"]').textContent = "Salvar atividade →";
@@ -1599,6 +1725,7 @@
       if (!activity) return;
       form.elements.namedItem("recordId").value = activity.id;
       form.elements.namedItem("subject").value = activity.subject;
+      form.elements.namedItem("activityType").value = activity.activityType || "study";
       form.elements.namedItem("content").value = activity.content;
       form.elements.namedItem("date").value = activity.date;
       form.elements.namedItem("time").value = activity.time || "";
@@ -1621,6 +1748,8 @@
     const notice = document.getElementById("planner-notice");
     if (!notice) return;
     notice.textContent = message;
+    notice.className = "planner-notice";
+    void notice.offsetWidth;
     notice.className = `planner-notice show ${success ? "success" : ""}`;
   }
 
@@ -1799,12 +1928,26 @@
     menuButton?.addEventListener("click", () => {
       const open = menu.classList.toggle("open");
       menuButton.setAttribute("aria-expanded", String(open));
+      document.body.classList.toggle("nav-open", open);
     });
     menu?.addEventListener("click", (event) => {
       if (event.target.closest("a")) {
         menu.classList.remove("open");
         menuButton?.setAttribute("aria-expanded", "false");
+        document.body.classList.remove("nav-open");
       }
+    });
+    document.body.addEventListener("click", (event) => {
+      if (event.target !== document.body || !document.body.classList.contains("nav-open")) return;
+      menu.classList.remove("open");
+      menuButton?.setAttribute("aria-expanded", "false");
+      document.body.classList.remove("nav-open");
+    });
+    window.addEventListener("resize", () => {
+      if (window.innerWidth <= 1000) return;
+      menu.classList.remove("open");
+      menuButton?.setAttribute("aria-expanded", "false");
+      document.body.classList.remove("nav-open");
     });
     if ("IntersectionObserver" in window) {
       const observer = new IntersectionObserver((entries) => {
@@ -1821,6 +1964,63 @@
     }
 
     document.getElementById("add-planning-activity")?.addEventListener("click", () => openPlanningModal());
+    document.getElementById("planning-status-filter")?.addEventListener("change", renderPlanning);
+    document.getElementById("planning-type-filter")?.addEventListener("change", renderPlanning);
+    document.getElementById("planning-area-filter")?.addEventListener("change", renderPlanning);
+    document.getElementById("use-streak-shield")?.addEventListener("click", () => {
+      const yesterday = shiftDate(today(), -1);
+      if (!data.planning.streakShields || getStreak().completedKeys.has(yesterday)) return;
+      const saved = update((next) => {
+        next.planning.streakShields -= 1;
+        next.planning.protectedDates = [...new Set([...next.planning.protectedDates, yesterday])];
+      });
+      if (saved) showPlanningNotice("🛡️ Seu escudo protegeu ontem. A sequência continua acesa!", true);
+    });
+    document.addEventListener("dragstart", (event) => {
+      if (page !== "planning") return;
+      const activity = event.target.closest(".activity-card[data-activity-id],.month-task-pill[data-activity-id]");
+      if (!activity) return;
+      event.dataTransfer.setData("text/plain", activity.dataset.activityId);
+      event.dataTransfer.effectAllowed = "move";
+      activity.classList.add("dragging");
+    });
+    document.addEventListener("dragend", (event) => {
+      event.target.closest("[data-activity-id]")?.classList.remove("dragging");
+      document.querySelectorAll(".drop-target").forEach((element) => element.classList.remove("drop-target"));
+    });
+    document.addEventListener("dragover", (event) => {
+      if (page !== "planning") return;
+      const day = event.target.closest(".week-day[data-day-date],.month-day[data-month-date]");
+      if (!day) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      day.classList.add("drop-target");
+    });
+    document.addEventListener("dragleave", (event) => {
+      const day = event.target.closest(".week-day[data-day-date],.month-day[data-month-date]");
+      if (day && !day.contains(event.relatedTarget)) day.classList.remove("drop-target");
+    });
+    document.addEventListener("drop", (event) => {
+      if (page !== "planning") return;
+      const day = event.target.closest(".week-day[data-day-date],.month-day[data-month-date]");
+      if (!day) return;
+      event.preventDefault();
+      day.classList.remove("drop-target");
+      const activityId = event.dataTransfer.getData("text/plain");
+      const date = day.dataset.dayDate || day.dataset.monthDate;
+      const activity = data.planning.activities.find((item) => item.id === activityId);
+      if (!activity || activity.date === date) return;
+      const previousDate = activity.date;
+      const saved = update((next) => {
+        next.planning.previous = {
+          activities: JSON.parse(JSON.stringify(next.planning.activities)),
+          availability: [...next.planning.availability]
+        };
+        const target = next.planning.activities.find((item) => item.id === activityId);
+        if (target) target.date = date;
+      });
+      if (saved) showPlanningNotice(`Atividade movida de ${formatDate(previousDate)} para ${formatDate(date)}.`, true);
+    });
     document.getElementById("close-planning-modal")?.addEventListener("click", closePlanningModal);
     document.getElementById("cancel-planning-edit")?.addEventListener("click", closePlanningModal);
     document.getElementById("planning-modal")?.addEventListener("click", (event) => {
@@ -1836,6 +2036,7 @@
       if (!content || !date) return;
       const activity = {
         subject: form.elements.namedItem("subject").value,
+        activityType: form.elements.namedItem("activityType").value,
         content,
         date,
         time: form.elements.namedItem("time").value,
@@ -2117,15 +2318,18 @@
       if (input.matches("[data-planning-toggle]")) {
         const id = input.dataset.planningToggle;
         const activity = data.planning.activities.find((item) => item.id === id);
-        update((next) => {
+        const firstOfDay = Boolean(activity && input.checked && !dayActivities(activity.date).some((item) => item.done));
+        const saved = update((next) => {
           const target = next.planning.activities.find((item) => item.id === id);
           if (target) target.done = input.checked;
         });
-        if (activity && input.checked) {
+        if (saved && activity && input.checked && firstOfDay) {
+          showPlanningNotice("✨ Primeira atividade concluída! Um passo de cada vez — você está no caminho.", true);
+        } else if (saved && activity && input.checked) {
           const completedDay = dayActivities(activity.date).every((item) => item.done);
           if (completedDay) showPlanningNotice("🔥 Dia concluído! Você está construindo sua consistência!", true);
         }
-        if (activity && !input.checked) {
+        if (saved && activity && !input.checked) {
           showPlanningNotice("A sequência do dia foi pausada. Retome as atividades pendentes quando puder.", false);
         }
         return;
